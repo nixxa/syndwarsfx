@@ -5,6 +5,7 @@
 config.guess
 config.sub
 config.log
+error.log
 Makefile.in
 aclocal.m4
 compile

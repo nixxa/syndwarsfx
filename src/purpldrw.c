@@ -507,20 +507,22 @@ ubyte flashy_draw_purple_box(struct ScreenBox *p_box)
 
 void my_set_text_window_for_text_box(struct ScreenTextBox *p_box)
 {
+    int s;
     short scr_scroll_w, scr_scroll_h;
 
+    s = menu_ui_scale();
     if ((p_box->Flags & GBxFlg_RadioBtn) != 0)
-        scr_scroll_w = 12;
+        scr_scroll_w = 12 * s;
     else
         scr_scroll_w = 0;
 
     if ((p_box->Buttons[0] != NULL) || (p_box->Infos[0] != NULL) || (p_box == &brief_netscan_box))
-        scr_scroll_h = p_box->ScrollWindowHeight + 2;
+        scr_scroll_h = p_box->ScrollWindowHeight + 2 * s;
     else
-        scr_scroll_h = p_box->ScrollWindowHeight + 23;
+        scr_scroll_h = p_box->ScrollWindowHeight + 23 * s;
 
-    my_set_text_window(p_box->X + 4, p_box->Y + p_box->ScrollWindowOffset + 4,
-      p_box->Width - 8 - scr_scroll_w, scr_scroll_h);
+    my_set_text_window(p_box->X + 4 * s, p_box->Y + p_box->ScrollWindowOffset + 4 * s,
+      p_box->Width - 8 * s - scr_scroll_w, scr_scroll_h);
 }
 
 /** Get amount of lines within currently set text window.
@@ -1048,12 +1050,15 @@ ubyte flashy_draw_purple_text_box(struct ScreenTextBox *p_box)
         // If childern drawing has also finished, it is safe to cap the scrollbar hole
         if (((p_box->Flags & GBxFlg_TextCopied) != 0) || text_remains_dynamic)
         {
-            if ((p_box->Width > 13) && (p_box->ScrollWindowHeight > 0) && (p_box->ScrollWindowOffset >= 0))
+            int s;
+
+            s = menu_ui_scale();
+            if ((p_box->Width > 13 * s) && (p_box->ScrollWindowHeight > 0) && (p_box->ScrollWindowOffset >= 0))
             {
                 lbDisplay.DrawFlags = Lb_SPRITE_TRANSPAR4;
-                draw_box_purple_list(p_box->X + p_box->Width - 13,
-                  p_box->Y + p_box->ScrollWindowOffset + 4,
-                  8, p_box->ScrollWindowHeight + 2,
+                draw_box_purple_list(p_box->X + p_box->Width - 13 * s,
+                  p_box->Y + p_box->ScrollWindowOffset + 4 * s,
+                  8 * s, p_box->ScrollWindowHeight + 2 * s,
                   p_box->BGColour);
             }
         }
@@ -1073,26 +1078,29 @@ ubyte flashy_draw_purple_text_box(struct ScreenTextBox *p_box)
     if ((p_box->Flags & GBxFlg_BkCopied) == 0)
     {
         short w, h;
+        int s;
+
+        s = menu_ui_scale();
         lbDisplay.DrawFlags = Lb_SPRITE_TRANSPAR4;
         // main area, left of scrollbar
-        w = max(p_box->Width - 16, 0);
-        draw_box_purple_list(p_box->X - 3, p_box->Y - 3,
-          w + 6, p_box->Height + 6, p_box->BGColour);
+        w = max(p_box->Width - 16 * s, 0);
+        draw_box_purple_list(p_box->X - 3 * s, p_box->Y - 3 * s,
+          w + 6 * s, p_box->Height + 6 * s, p_box->BGColour);
         // strip on right of scrollbar
-        if (p_box->Width >= 5)
-            draw_box_purple_list(p_box->X + p_box->Width - 5,  p_box->Y - 3,
-              8, p_box->Height + 6, p_box->BGColour);
-        if (p_box->Width > 13)
+        if (p_box->Width >= 5 * s)
+            draw_box_purple_list(p_box->X + p_box->Width - 5 * s,  p_box->Y - 3 * s,
+              8 * s, p_box->Height + 6 * s, p_box->BGColour);
+        if (p_box->Width > 13 * s)
         {
             // above the scrollbar
-            draw_box_purple_list(p_box->X + p_box->Width - 13, p_box->Y - 3,
-              8, p_box->ScrollWindowOffset + 7, p_box->BGColour);
+            draw_box_purple_list(p_box->X + p_box->Width - 13 * s, p_box->Y - 3 * s,
+              8 * s, p_box->ScrollWindowOffset + 7 * s, p_box->BGColour);
             // below the scrollbar
-            h = max(p_box->ScrollWindowHeight + 3 + p_box->ScrollWindowOffset, 1);
+            h = max(p_box->ScrollWindowHeight + 3 * s + p_box->ScrollWindowOffset, 1);
             if (p_box->Height > h)
-                draw_box_purple_list(p_box->X + p_box->Width - 13,
-                  p_box->Y + h + 3,
-                  8, p_box->Height - h,
+                draw_box_purple_list(p_box->X + p_box->Width - 13 * s,
+                  p_box->Y + h + 3 * s,
+                  8 * s, p_box->Height - h,
                   p_box->BGColour);
         }
         // box outline
@@ -1102,8 +1110,8 @@ ubyte flashy_draw_purple_text_box(struct ScreenTextBox *p_box)
 
         if ((p_box->Flags & GBxFlg_NoBkCopy) == 0)
         {
-            copy_box_purple_list(p_box->X - 3, p_box->Y - 3,
-              p_box->Width + 6, p_box->Height + 6);
+            copy_box_purple_list(p_box->X - 3 * s, p_box->Y - 3 * s,
+              p_box->Width + 6 * s, p_box->Height + 6 * s);
             p_box->Flags |= GBxFlg_BkCopied;
         }
     }

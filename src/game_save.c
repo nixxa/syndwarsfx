@@ -59,14 +59,17 @@ short save_slot = -1;
 void save_crypto_make_hashtable(ubyte simple_salt)
 {
     asm volatile ("call ASM_save_crypto_make_hashtable\n"
-        :  : "a" (simple_salt));
+        :  : "a" (simple_salt) : "memory");
 }
 
 ulong save_crypto_transform1(ubyte a1)
 {
     ulong ret;
+    /* Result is left in eax, and the routine updates the crypto tables.
+       Without the memory clobber GCC hoists the key selector out of the
+       encrypt loop and drops this result before the next call. */
     asm volatile ("call ASM_save_crypto_transform1\n"
-        : "=r" (ret) : "a" (a1));
+        : "=a" (ret) : "a" (a1) : "memory");
     return ret;
 }
 
@@ -74,7 +77,7 @@ ulong save_crypto_transform2(ubyte a1)
 {
     ulong ret;
     asm volatile ("call ASM_save_crypto_transform2\n"
-        : "=r" (ret) : "a" (a1));
+        : "=a" (ret) : "a" (a1) : "memory");
     return ret;
 }
 
@@ -82,7 +85,7 @@ ulong save_crypto_transform3(ubyte a1)
 {
     ulong ret;
     asm volatile ("call ASM_save_crypto_transform3\n"
-        : "=r" (ret) : "a" (a1));
+        : "=a" (ret) : "a" (a1) : "memory");
     return ret;
 }
 
@@ -779,6 +782,18 @@ ubyte load_game(int slot, char *desc)
     background_type = save_game_buffer[gblen + 11];
     gblen += 12;
 
+    /* A damaged count is used as a copy length. The mail arrays sit beside
+       the menu boxes, so an oversized count wipes the heading and the click
+       on a brief icon calls a null draw function. */
+    if (next_email > EMAIL_STORE_COUNT)
+        next_email = EMAIL_STORE_COUNT;
+    if (next_brief > BRIEF_STORE_COUNT)
+        next_brief = BRIEF_STORE_COUNT;
+    if (new_mail > NEWMAIL_STORE_COUNT)
+        new_mail = NEWMAIL_STORE_COUNT;
+    if (open_brief < 0 || open_brief >= MISSION_STATUS_LIMIT)
+        open_brief = 0;
+
     load_missions(background_type);
 
     if (fmtver >= 12)
@@ -849,6 +864,10 @@ ubyte load_game(int slot, char *desc)
 
     {
         int i;
+        /* A scrambled save can present a huge mission count. Walking that
+           far writes off the end of mission_list. */
+        if (next_mission > MISSIONS_MAX_COUNT)
+            next_mission = 1;
         for (i = 1; i < next_mission; i++)
         {
             struct Mission *p_missi;

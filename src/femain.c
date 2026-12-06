@@ -707,6 +707,9 @@ void skip_flashy_draw_heading_screen_boxes(void)
 ubyte draw_heading_box(void)
 {
     ubyte drawn = true;
+
+    if (heading_box.DrawFn == NULL)
+        return 0;
     drawn = heading_box.DrawFn(&heading_box);
     return drawn;
 }

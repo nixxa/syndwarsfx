@@ -52,6 +52,8 @@ ushort activate_queued_mail(void)
 
     if ((newmail_store[0].Flag & 0x0001) != 0)
     {
+        if (next_brief >= BRIEF_STORE_COUNT)
+            return 0;
         bri = next_brief;
         nref = next_ref;
         next_ref = nref + 1;
@@ -72,6 +74,8 @@ ushort activate_queued_mail(void)
     }
     else
     {
+        if (next_email >= EMAIL_STORE_COUNT)
+            return 0;
         eml = next_email;
         nref = next_ref;
         next_email = eml + 1;

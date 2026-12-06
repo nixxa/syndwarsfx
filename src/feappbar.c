@@ -565,8 +565,12 @@ void show_purple_apps_selection_bar(void)
 
     for (bri = app_icons_first_brief; bri < next_brief; bri++)
     {
+        if (bri >= BRIEF_STORE_COUNT)
+            break;
         if (bri >= app_icons_first_brief + PURPLE_APPS_EMAIL_ICONS_LIMIT)
             break;
+        if (brief_store[bri].Mission == 0 && brief_store[bri].RefNum == 0)
+            continue;
 
         draw_purple_app_email_icon(cx, cy, bri);
 
@@ -605,8 +609,12 @@ TbBool input_purple_apps_selection_bar(void)
 
     for (bri = app_icons_first_brief; bri < next_brief; bri++)
     {
+        if (bri >= BRIEF_STORE_COUNT)
+            break;
         if (bri >= app_icons_first_brief + PURPLE_APPS_EMAIL_ICONS_LIMIT)
             break;
+        if (brief_store[bri].Mission == 0 && brief_store[bri].RefNum == 0)
+            continue;
 
         get_purple_app_email_icon_inputs(cx, cy, bri);
 

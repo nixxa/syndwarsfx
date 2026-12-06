@@ -150,8 +150,16 @@ int pointed_at8(TrFineCoord pt_x, TrFineCoord pt_y, int *r_tri, int *r_cor)
 {
 #if 1
     int ret;
+    int ebx_clobber, ecx_clobber, edx_clobber;
+
+    /* The routine reads and writes *r_tri and *r_cor, and it overwrites
+       the registers it receives them in. Without the memory operands GCC
+       drops the stores of those locals, and the return value is left in eax. */
     asm volatile ("call ASM_pointed_at8\n"
-        : "=r" (ret) : "a" (pt_x), "d" (pt_y), "b" (r_tri), "c" (r_cor));
+        : "=a" (ret), "=b" (ebx_clobber), "=c" (ecx_clobber), "=d" (edx_clobber),
+          "+m" (*r_tri), "+m" (*r_cor)
+        : "0" (pt_x), "3" (pt_y), "1" (r_tri), "2" (r_cor)
+        : "memory", "esi", "edi");
     return ret;
 #else
     //TODO this does not work exactly like original
