@@ -28,6 +28,7 @@
 #include "guiboxes.h"
 #include "guitext.h"
 #include "display.h"
+#include "feappbar.h"
 #include "game_options.h"
 #include "game_save.h"
 #include "game_sprts.h"
@@ -95,47 +96,53 @@ ubyte show_menu_storage_slots_box(struct ScreenTextBox *p_box)
         const char *text;
 
         lbDisplay.DrawFlags = Lb_SPRITE_TRANSPAR4;
-        scr_x = 3;
+        scr_x = menu_ui_mul(3);
 
         for (i = 0; i < 8; i++)
         {
             short h;
 
-            h = 26 * i;
-            draw_box_purple_list(text_window_x1 + scr_x,      text_window_y1 + 3 + h, 30, 22, 243);
-            draw_box_purple_list(text_window_x1 + scr_x + 34, text_window_y1 + 3 + h, 362, 22, 243);
+            h = menu_ui_mul(26) * i;
+            draw_box_purple_list(text_window_x1 + scr_x, text_window_y1 + menu_ui_mul(3) + h,
+              menu_ui_mul(30), menu_ui_mul(22), 243);
+            draw_box_purple_list(text_window_x1 + scr_x + menu_ui_mul(34),
+              text_window_y1 + menu_ui_mul(3) + h, menu_ui_mul(362), menu_ui_mul(22), 243);
         }
-        draw_box_purple_list(text_window_x1 + scr_x,      text_window_y1 + 237, 30, 22, 243);
-        draw_box_purple_list(text_window_x1 + scr_x + 34, text_window_y1 + 237, 362, 22, 243);
+        draw_box_purple_list(text_window_x1 + scr_x, text_window_y1 + menu_ui_mul(237),
+          menu_ui_mul(30), menu_ui_mul(22), 243);
+        draw_box_purple_list(text_window_x1 + scr_x + menu_ui_mul(34),
+          text_window_y1 + menu_ui_mul(237), menu_ui_mul(362), menu_ui_mul(22), 243);
         lbDisplay.DrawFlags = 0;
 
-        my_set_text_window(p_box->X + 4, p_box->Y + 4, p_box->Width - 8, p_box->Height - 8);
+        my_set_text_window(p_box->X + menu_ui_mul(4), p_box->Y + menu_ui_mul(4),
+          p_box->Width - menu_ui_mul(8), p_box->Height - menu_ui_mul(8));
         lbFontPtr = med_font;
         text = gui_strings[408];
-        scr_x = ((p_box->Width - my_string_width(text)) >> 1) - 3;
-        draw_text_purple_list2(scr_x, 2, text, 0);
+        scr_x = ((p_box->Width - my_string_width(text)) >> 1) - menu_ui_mul(3);
+        draw_text_purple_list2(scr_x, menu_ui_mul(2), text, 0);
         p_box->Flags |= 0x8000;
-        copy_box_purple_list(p_box->X + 4, p_box->Y - 3, p_box->Width - 20, p_box->Height + 6);
+        copy_box_purple_list(p_box->X + menu_ui_mul(4), p_box->Y - menu_ui_mul(3),
+          p_box->Width - menu_ui_mul(20), p_box->Height + menu_ui_mul(6));
     }
 
-    my_set_text_window(p_box->X + 4, p_box->Y + p_box->ScrollWindowOffset + 4,
-      p_box->Width - 20, p_box->ScrollWindowHeight + 23);
+    my_set_text_window(p_box->X + menu_ui_mul(4), p_box->Y + p_box->ScrollWindowOffset + menu_ui_mul(4),
+      p_box->Width - menu_ui_mul(20), p_box->ScrollWindowHeight + menu_ui_mul(23));
     lbFontPtr = p_box->Font;
 
-    scr_x = 3;
-    scr_y = 3;
-    ln_height = 22;
+    scr_x = menu_ui_mul(3);
+    scr_y = menu_ui_mul(3);
+    ln_height = menu_ui_mul(22);
     slot = save_slot_base;
-    entry_height = ln_height + 4;
-    while (slot < (save_slot_base + SAVE_SLOTS_VISIBLE_COUNT) && scr_y + ln_height < p_box->ScrollWindowHeight + 23)
+    entry_height = ln_height + menu_ui_mul(4);
+    while (slot < (save_slot_base + SAVE_SLOTS_VISIBLE_COUNT) && scr_y + ln_height < p_box->ScrollWindowHeight + menu_ui_mul(23))
     {
         const char *text;
         char *slot_str;
         short tx_width;
 
         lbDisplay.DrawFlags = Lb_SPRITE_TRANSPAR4;
-        if (mouse_down_over_box_coords(text_window_x1, text_window_y1 + scr_y - 1,
-          text_window_x2, text_window_y1 + scr_y + ln_height + 1))
+        if (mouse_down_over_box_coords(text_window_x1, text_window_y1 + scr_y - menu_ui_mul(1),
+          text_window_x2, text_window_y1 + scr_y + ln_height + menu_ui_mul(1)))
         {
             if (lbDisplay.LeftButton)
             {
@@ -146,8 +153,8 @@ ubyte show_menu_storage_slots_box(struct ScreenTextBox *p_box)
             }
         }
 
-        if (mouse_move_over_box_coords(text_window_x1, text_window_y1 + scr_y - 1,
-          text_window_x2, text_window_y1 + scr_y + ln_height + 1))
+        if (mouse_move_over_box_coords(text_window_x1, text_window_y1 + scr_y - menu_ui_mul(1),
+          text_window_x2, text_window_y1 + scr_y + ln_height + menu_ui_mul(1)))
         {
             k = slot - save_slot_base;
             if (!byte_1C4880[k])
@@ -168,8 +175,8 @@ ubyte show_menu_storage_slots_box(struct ScreenTextBox *p_box)
         sprintf(locstr, "%d", slot + 1);
         text = loctext_to_gtext(locstr);
         lbDisplay.DrawFlags |= 0x8000;
-        tx_width = LbTextStringWidth(text);
-        draw_text_purple_list2(scr_x + ((32 - tx_width) >> 1), scr_y + 6, text, 0);
+        tx_width = my_string_width(text);
+        draw_text_purple_list2(scr_x + ((menu_ui_mul(32) - tx_width) >> 1), scr_y + menu_ui_mul(6), text, 0);
         lbDisplay.DrawFlags = Lb_SPRITE_TRANSPAR4;
 
         if (slot + 1 == save_slot)
@@ -183,7 +190,7 @@ ubyte show_menu_storage_slots_box(struct ScreenTextBox *p_box)
             }
         }
         slot_str = save_slot_names[slot - save_slot_base];
-        draw_text_purple_list2(scr_x + 36, scr_y + 6, slot_str, 0);
+        draw_text_purple_list2(scr_x + menu_ui_mul(36), scr_y + menu_ui_mul(6), slot_str, 0);
         if (edit_flag && (save_slot == slot + 1) && ((gameturn & 1) != 0))
         {
           const struct TbSprite *p_spr;
@@ -191,7 +198,8 @@ ubyte show_menu_storage_slots_box(struct ScreenTextBox *p_box)
           slot_str = save_slot_names[slot - save_slot_base];
           p_spr = LbFontCharSprite(lbFontPtr, '-');
           tx_width = my_string_width(slot_str);
-          draw_sprite_purple_list(text_window_x1 + scr_x + 36 + tx_width, text_window_y1 + scr_y + 11, p_spr);
+          draw_sprite_purple_list(text_window_x1 + scr_x + menu_ui_mul(36) + tx_width,
+            text_window_y1 + scr_y + menu_ui_mul(11), p_spr);
         }
         scr_y += entry_height;
         slot++;
@@ -202,10 +210,10 @@ ubyte show_menu_storage_slots_box(struct ScreenTextBox *p_box)
     {
         short w;
 
-        scr_y += ln_height + 4;
+        scr_y += ln_height + menu_ui_mul(4);
         lbDisplay.DrawFlags = Lb_SPRITE_TRANSPAR4;
-        if (mouse_down_over_box_coords(text_window_x1, text_window_y1 + scr_y - 1,
-          text_window_x2, text_window_y1 + scr_y + ln_height + 1))
+        if (mouse_down_over_box_coords(text_window_x1, text_window_y1 + scr_y - menu_ui_mul(1),
+          text_window_x2, text_window_y1 + scr_y + ln_height + menu_ui_mul(1)))
         {
             if (lbDisplay.LeftButton)
             {
@@ -213,20 +221,20 @@ ubyte show_menu_storage_slots_box(struct ScreenTextBox *p_box)
                 save_slot = 0;
             }
         }
-        if (mouse_move_over_box_coords(text_window_x1, text_window_y1 + scr_y - 1,
-          text_window_x2, text_window_y1 + scr_y + ln_height + 1) || (slot + 1 == save_slot))
+        if (mouse_move_over_box_coords(text_window_x1, text_window_y1 + scr_y - menu_ui_mul(1),
+          text_window_x2, text_window_y1 + scr_y + ln_height + menu_ui_mul(1)) || (slot + 1 == save_slot))
         {
             lbDisplay.DrawFlags = 0;
         }
         lbDisplay.DrawFlags |= 0x8000;
 
-        w = LbTextCharWidth('M');
-        draw_sprite_purple_list(((30 - w) >> 1) + text_window_x1 + scr_x,
-          text_window_y1 + scr_y + 6, LbFontCharSprite(lbFontPtr, 'M'));
+        w = my_char_width('M');
+        draw_sprite_purple_list(((menu_ui_mul(30) - w) >> 1) + text_window_x1 + scr_x,
+          text_window_y1 + scr_y + menu_ui_mul(6), LbFontCharSprite(lbFontPtr, 'M'));
         lbDisplay.DrawFlags = Lb_SPRITE_TRANSPAR4;
         if (!save_slot)
             lbDisplay.DrawFlags = 0;
-        draw_text_purple_list2(scr_x + 36, scr_y + 6, save_active_desc, 0);
+        draw_text_purple_list2(scr_x + menu_ui_mul(36), scr_y + menu_ui_mul(6), save_active_desc, 0);
     }
     lbDisplay.DrawFlags = 0;
     storage_LOAD_button.DrawFn(&storage_LOAD_button);
@@ -257,16 +265,16 @@ void init_storage_screen_boxes(void)
 #ifdef EXPERIMENTAL_MENU_CENTER_H
     scr_h = global_apps_bar_box.Y;
 #else
-    scr_h = 432;
+    scr_h = global_apps_bar_box.Y;
 #endif
 
     init_screen_text_box(&storage_slots_box, 213u, 72u, 420u, 354, 6, med2_font, 1);
     storage_slots_box.DrawTextFn = show_menu_storage_slots_box;
-    storage_slots_box.ScrollWindowHeight = 208;
+    storage_slots_box.ScrollWindowHeight = menu_ui_mul(208);
     storage_slots_box.Lines = 99;
     storage_slots_box.Flags |= (GBxFlg_RadioBtn | GBxFlg_IsMouseOver);
-    storage_slots_box.LineHeight = 26;
-    storage_slots_box.ScrollWindowOffset += 27;
+    storage_slots_box.LineHeight = menu_ui_mul(26);
+    storage_slots_box.ScrollWindowOffset += menu_ui_mul(27);
 
     init_screen_button(&storage_LOAD_button, 219u, 405u,
       gui_strings[438], 6, med2_font, 1, 0);
@@ -298,8 +306,8 @@ void init_storage_screen_boxes(void)
     // There is one box only to position, so space goes into two parts - before and after.
     storage_slots_box.Y = start_y + space_h / 2;
 
-    space_w = 5;
-    space_h = 5;
+    space_w = menu_ui_mul(5);
+    space_h = menu_ui_mul(5);
     storage_LOAD_button.X = storage_slots_box.X + (space_w + 1);
     storage_LOAD_button.Y = storage_slots_box.Y + storage_slots_box.Height - space_w - storage_LOAD_button.Height;
     storage_SAVE_button.X = storage_LOAD_button.X + storage_LOAD_button.Width + (space_w - 1);

@@ -181,6 +181,22 @@ void anim_show_FLI_LC_NP(void)
     anim_show_FLI_LC(p_anim);
 }
 
+TbBool embanim_flic_dimensions(ubyte anislot, short *width, short *height)
+{
+    struct Animation *p_anim;
+    ushort k;
+
+    if (anislot >= AniSl_SLOTS_COUNT)
+        return false;
+    k = anim_slots[anislot];
+    p_anim = &animations[k];
+    if (p_anim->FLCFileHeader.Width < 2 || p_anim->FLCFileHeader.Height < 2)
+        return false;
+    *width = p_anim->FLCFileHeader.Width;
+    *height = p_anim->FLCFileHeader.Height;
+    return true;
+}
+
 ubyte *embanim_type_get_output_buffer(ubyte anislot)
 {
     switch (anislot)

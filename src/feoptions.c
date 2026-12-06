@@ -33,6 +33,7 @@
 #include "guiboxes.h"
 #include "guitext.h"
 #include "display.h"
+#include "feappbar.h"
 #include "game_options.h"
 #include "game_sprts.h"
 #include "game.h"
@@ -100,7 +101,7 @@ void draw_horiz_proslider_main_body(struct ScreenShape *p_shp, short *p_value)
     short val;
 
     // Size and coords of a box around the shape
-    spill_w = HORIZ_PROSLIDER_MAIN_SPILL_W;
+    spill_w = menu_ui_mul(HORIZ_PROSLIDER_MAIN_SPILL_W);
     box.Width = p_shp->PtX[4] - p_shp->PtX[0] - 2 * spill_w;
     box.Height = p_shp->PtY[0] - p_shp->PtY[3];
     box.X = p_shp->PtX[0] + spill_w;
@@ -150,7 +151,7 @@ void draw_horiz_proslider_main_body_text(struct ScreenShape *p_shp, struct Scree
     short wtext2, shift_y, spill_w;
 
     // Size and coords of a box around the shape
-    spill_w = HORIZ_PROSLIDER_MAIN_SPILL_W;
+    spill_w = menu_ui_mul(HORIZ_PROSLIDER_MAIN_SPILL_W);
     box.Width = p_shp->PtX[4] - p_shp->PtX[0] - 2 * spill_w;
     box.Height = p_shp->PtY[0] - p_shp->PtY[3];
     // Text drawing area is bound to a text box, so make the coords relative to text box position
@@ -161,10 +162,10 @@ void draw_horiz_proslider_main_body_text(struct ScreenShape *p_shp, struct Scree
 
     lbDisplay.DrawFlags = 0;
     text = gui_strings[421];
-    draw_text_purple_list2(box.X + 9, box.Y - 2, text, 0);
+    draw_text_purple_list2(box.X + menu_ui_mul(9), box.Y - menu_ui_mul(2), text, 0);
     text = gui_strings[422];
     shift_y = box.Height - my_char_height('A');
-    draw_text_purple_list2(box.X + box.Width - 13 - wtext2, box.Y + shift_y - 4, text, 0);
+    draw_text_purple_list2(box.X + box.Width - menu_ui_mul(13) - wtext2, box.Y + shift_y - menu_ui_mul(4), text, 0);
 }
 
 TbBool input_horiz_proslider_main_body(struct ScreenShape *p_shp, short *p_value)
@@ -175,7 +176,7 @@ TbBool input_horiz_proslider_main_body(struct ScreenShape *p_shp, short *p_value
     short val;
 
     // Size and coords of a box around the shape
-    spill_w = HORIZ_PROSLIDER_MAIN_SPILL_W;
+    spill_w = menu_ui_mul(HORIZ_PROSLIDER_MAIN_SPILL_W);
     box.Width = p_shp->PtX[4] - p_shp->PtX[0] - 2 * spill_w;
     box.Height = p_shp->PtY[0] - p_shp->PtY[3];
     box.X = p_shp->PtX[0] + spill_w;
@@ -355,7 +356,8 @@ ubyte show_options_visual_main_box(struct ScreenBox *p_box)
         p_box->Flags &= ~0x0080;
     }
 
-    my_set_text_window(p_box->X + 4, p_box->Y + 4, p_box->Width - 8, p_box->Height - 8);
+    my_set_text_window(p_box->X + menu_ui_mul(4), p_box->Y + menu_ui_mul(4),
+      p_box->Width - menu_ui_mul(8), p_box->Height - menu_ui_mul(8));
 
     for (i = 0; i < GFX_TOGGLE_OPTIONS_COUNT+GFX_MULTIVAL_OPTIONS_COUNT; i++)
     {
@@ -371,11 +373,11 @@ ubyte show_options_visual_main_box(struct ScreenBox *p_box)
 
     for (i = GFX_TOGGLE_OPTIONS_COUNT * 2; i < GFX_TOGGLE_OPTIONS_COUNT * 2 + GFX_MULTIVAL_OPTIONS_COUNT; i++)
     {
-      scr_x = options_gfx_buttons[i].X - 19;
-      scr_y = options_gfx_buttons[i].Y + 1;
+      scr_x = options_gfx_buttons[i].X - menu_ui_mul(19);
+      scr_y = options_gfx_buttons[i].Y + menu_ui_mul(1);
       lbDisplay.DrawFlags = 0x8000 | Lb_SPRITE_TRANSPAR4;
 
-      if (mouse_move_over_box_coords(scr_x, scr_y, scr_x + 9, scr_y + 14))
+      if (mouse_move_over_box_coords(scr_x, scr_y, scr_x + menu_ui_mul(9), scr_y + menu_ui_mul(14)))
       {
           if (lbDisplay.MLeftButton || joy.Buttons[0])
           {
@@ -399,9 +401,9 @@ ubyte show_options_visual_main_box(struct ScreenBox *p_box)
       {
           draw_sprite_purple_list(scr_x, scr_y, &fe_icons_sprites[108]);
       }
-      scr_x = options_gfx_buttons[i].X + options_gfx_buttons[i].Width + 10;
+      scr_x = options_gfx_buttons[i].X + options_gfx_buttons[i].Width + menu_ui_mul(10);
 
-      if (mouse_move_over_box_coords(scr_x, scr_y, scr_x + 9, scr_y + 14))
+      if (mouse_move_over_box_coords(scr_x, scr_y, scr_x + menu_ui_mul(9), scr_y + menu_ui_mul(14)))
       {
           if ( lbDisplay.MLeftButton || joy.Buttons[0] )
           {
@@ -419,7 +421,7 @@ ubyte show_options_visual_main_box(struct ScreenBox *p_box)
           }
           lbDisplay.DrawFlags = 0x8000;
       }
-      draw_sprite_purple_list(scr_x - 7, scr_y, &fe_icons_sprites[109]);
+      draw_sprite_purple_list(scr_x - menu_ui_mul(7), scr_y, &fe_icons_sprites[109]);
     }
     lbDisplay.DrawFlags = 0;
     apply_user_gfx_settings();
@@ -449,7 +451,8 @@ ubyte show_audio_volume_box(struct ScreenBox *p_box)
         word_1C4866[1] = 99;
         word_1C4866[2] = 99;
     }
-    my_set_text_window(p_box->X + 4, p_box->Y + 4, p_box->Width - 6, 480);
+    my_set_text_window(p_box->X + menu_ui_mul(4), p_box->Y + menu_ui_mul(4),
+      p_box->Width - menu_ui_mul(6), lbDisplay.GraphicsWindowHeight);
 
     if (p_box == &audio_volume_boxes[0])
     {
@@ -560,15 +563,16 @@ ubyte show_audio_tracks_box(struct ScreenBox *p_box)
     }
 
     lbFontPtr = med_font;
-    my_set_text_window(p_box->X + 4, p_box->Y + 4, p_box->Width - 8, p_box->Height - 8);
+    my_set_text_window(p_box->X + menu_ui_mul(4), p_box->Y + menu_ui_mul(4),
+      p_box->Width - menu_ui_mul(8), p_box->Height - menu_ui_mul(8));
 
     if (drawn1)
-        drawn1 = flashy_draw_text(20, 4 + 0 * 18, game_option_desc(GOpt_CDATrack), 1, 0, &textpos[0], 0);
+        drawn1 = flashy_draw_text(menu_ui_mul(20), menu_ui_mul(4), game_option_desc(GOpt_CDATrack), 1, 0, &textpos[0], 0);
     if (drawn2)
-        drawn2 = flashy_draw_text(20, 4 + 1 * 18, game_option_desc(GOpt_DangerTrack), 1, 0, &textpos[1], 0);
+        drawn2 = flashy_draw_text(menu_ui_mul(20), menu_ui_mul(4 + 18), game_option_desc(GOpt_DangerTrack), 1, 0, &textpos[1], 0);
 #ifdef HAS_MULTIMEDIA_EXTENSIONS
     if (drawn2)
-        drawn2 = flashy_draw_text(20, 4 + 2 * 18, game_option_desc(GOpt_UseMultiMedia), 1, 0, &textpos[2], 0);
+        drawn2 = flashy_draw_text(menu_ui_mul(20), menu_ui_mul(4 + 2 * 18), game_option_desc(GOpt_UseMultiMedia), 1, 0, &textpos[2], 0);
 #endif
     if (drawn1) {
         drawn1 = options_audio_buttons[0].DrawFn(&options_audio_buttons[0]);
@@ -724,7 +728,8 @@ ubyte change_trenchcoat_preference(ubyte click)
 
 ubyte flashy_draw_purple_label(struct ScreenButton *p_btn)
 {
-    my_set_text_window(p_btn->X + 2, p_btn->Y + 2, p_btn->Width - 18, p_btn->Height - 4);
+    my_set_text_window(p_btn->X + menu_ui_mul(2), p_btn->Y + menu_ui_mul(2),
+      p_btn->Width - menu_ui_mul(18), p_btn->Height - menu_ui_mul(4));
     lbFontPtr = p_btn->Font;
 
     if ((p_btn->Flags & GBxFlg_Unkn0002) != 0)
@@ -788,7 +793,7 @@ void init_options_audio_screen_boxes(void)
 #ifdef EXPERIMENTAL_MENU_CENTER_H
     scr_h = global_apps_bar_box.Y;
 #else
-    scr_h = 432;
+    scr_h = global_apps_bar_box.Y;
 #endif
 
     h = 72;
@@ -883,20 +888,24 @@ void init_options_audio_screen_boxes(void)
         // Each volume bar consists of 3 shapes: main body and two arrows
 
         p_shp = &audio_volume_sliders[3*i+1];
-        pts_len = horiz_proslider_prepare_main_body_pts(shape_pts_x, shape_pts_y, 336, 28);
-        init_screen_shape(p_shp, p_box->X + 33 + 4, p_box->Y + 26,
+        pts_len = horiz_proslider_prepare_main_body_pts(shape_pts_x, shape_pts_y,
+          menu_ui_mul(336), menu_ui_mul(28));
+        init_screen_shape(p_shp, p_box->X + menu_ui_mul(33 + 4), p_box->Y + menu_ui_mul(26),
           shape_pts_x, shape_pts_y, pts_len, 0x0100, 0x0100, 4);
         p_shp->Colour = 0x0AE;
 
         p_shp = &audio_volume_sliders[3*i+0];
-        pts_len = horiz_proslider_prepare_left_arrow_pts(shape_pts_x, shape_pts_y, 16, 15);
-        init_screen_shape(p_shp, p_box->X + 33, p_box->Y + 26 + 12,
+        pts_len = horiz_proslider_prepare_left_arrow_pts(shape_pts_x, shape_pts_y,
+          menu_ui_mul(16), menu_ui_mul(15));
+        init_screen_shape(p_shp, p_box->X + menu_ui_mul(33), p_box->Y + menu_ui_mul(26 + 12),
           shape_pts_x, shape_pts_y, pts_len, 0x0100, 0x0100, 4);
         p_shp->Colour = 0x0AE;
 
         p_shp = &audio_volume_sliders[3*i+2];
-        pts_len = horiz_proslider_prepare_right_arrow_pts(shape_pts_x, shape_pts_y, 16, 15);
-        init_screen_shape(p_shp, p_box->X + 33 + 1 + 3 + 336 + 1, p_box->Y + 26 + 1,
+        pts_len = horiz_proslider_prepare_right_arrow_pts(shape_pts_x, shape_pts_y,
+          menu_ui_mul(16), menu_ui_mul(15));
+        init_screen_shape(p_shp, p_box->X + menu_ui_mul(33 + 1 + 3 + 336 + 1),
+          p_box->Y + menu_ui_mul(26 + 1),
           shape_pts_x, shape_pts_y, pts_len, 0x0100, 0x0100, 4);
         p_shp->Colour = 0x0AE;
 
@@ -909,22 +918,22 @@ void init_options_audio_screen_boxes(void)
     for (i = 0; i < 3; i++)
     {
         options_audio_buttons[0+i].X = audio_tracks_box.X +
-          audio_tracks_box.Width - 45 - 65 * (3-i);
-        options_audio_buttons[0+i].Y = audio_tracks_box.Y + 4;
+          audio_tracks_box.Width - menu_ui_mul(45) - menu_ui_mul(65) * (3-i);
+        options_audio_buttons[0+i].Y = audio_tracks_box.Y + menu_ui_mul(4);
     }
 
     for (i = 0; i < 2; i++)
     {
         options_audio_buttons[3+i].X = audio_tracks_box.X +
-          audio_tracks_box.Width - 45 - 65 * (2-i);
-        options_audio_buttons[3+i].Y = audio_tracks_box.Y + 4 + 1 * 18;
+          audio_tracks_box.Width - menu_ui_mul(45) - menu_ui_mul(65) * (2-i);
+        options_audio_buttons[3+i].Y = audio_tracks_box.Y + menu_ui_mul(4) + 1 * menu_ui_mul(18);
     }
 
     for (i = 0; i < 2; i++)
     {
         options_audio_buttons[5+i].X = audio_tracks_box.X +
-          audio_tracks_box.Width - 45 - 65 * (2-i);
-        options_audio_buttons[5+i].Y = audio_tracks_box.Y + 4 + 2 * 18;
+          audio_tracks_box.Width - menu_ui_mul(45) - menu_ui_mul(65) * (2-i);
+        options_audio_buttons[5+i].Y = audio_tracks_box.Y + menu_ui_mul(4) + 2 * menu_ui_mul(18);
     }
 }
 
@@ -942,7 +951,7 @@ void init_options_gfx_screen_boxes(void)
 #ifdef EXPERIMENTAL_MENU_CENTER_H
     scr_h = global_apps_bar_box.Y;
 #else
-    scr_h = 432;
+    scr_h = global_apps_bar_box.Y;
 #endif
 
     start_y = 72;
@@ -1131,7 +1140,7 @@ void init_options_gfx_screen_boxes(void)
     for (i = 0; i < GFX_TOGGLE_OPTIONS_COUNT; i++)
     {
         options_gfx_labels[i].X = options_gfx_box.X + 20;
-        options_gfx_labels[i].Y = options_gfx_box.Y + 22 + i * 18;
+        options_gfx_labels[i].Y = options_gfx_box.Y + menu_ui_mul(22) + i * menu_ui_mul(18);
         options_gfx_buttons[i*2+0].X = options_gfx_box.X +
           options_gfx_box.Width - 89 - 88;
         options_gfx_buttons[i*2+0].Y = options_gfx_labels[i].Y;

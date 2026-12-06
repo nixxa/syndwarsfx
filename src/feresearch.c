@@ -25,6 +25,7 @@
 
 #include "cybmod.h"
 #include "display.h"
+#include "feappbar.h"
 #include "fecryo.h"
 #include "feequip.h"
 #include "femain.h"
@@ -227,44 +228,52 @@ ubyte show_unkn21_box(struct ScreenTextBox *p_box)
     {
         short box_w;
         lbDisplay.DrawFlags = Lb_SPRITE_TRANSPAR4;
-        draw_box_purple_list(p_box->X + 4, p_box->Y + 26, 188u, 16u, 56);
+        draw_box_purple_list(p_box->X + menu_ui_mul(4), p_box->Y + menu_ui_mul(26),
+          menu_ui_mul(188), menu_ui_mul(16), 56);
         draw_box_purple_list(text_window_x1, text_window_y1,
           text_window_x2 - text_window_x1 + 1, text_window_y2 - text_window_y1 + 1, 56);
-        draw_box_purple_list(p_box->X + 4, p_box->Y + 263, 200u, 18u, 243);
-        draw_box_purple_list(p_box->X + 4, p_box->Y + 297, 200u, 18u, 243);
+        draw_box_purple_list(p_box->X + menu_ui_mul(4), p_box->Y + menu_ui_mul(263),
+          menu_ui_mul(200), menu_ui_mul(18), 243);
+        draw_box_purple_list(p_box->X + menu_ui_mul(4), p_box->Y + menu_ui_mul(297),
+          menu_ui_mul(200), menu_ui_mul(18), 243);
         lbDisplay.DrawFlags = Lb_SPRITE_OUTLINE;
-        draw_box_purple_list(p_box->X + 5, p_box->Y + 264, 198u, 16u, 174);
-        draw_box_purple_list(p_box->X + 5, p_box->Y + 298, 198u, 16u, 174);
+        draw_box_purple_list(p_box->X + menu_ui_mul(5), p_box->Y + menu_ui_mul(264),
+          menu_ui_mul(198), menu_ui_mul(16), 174);
+        draw_box_purple_list(p_box->X + menu_ui_mul(5), p_box->Y + menu_ui_mul(298),
+          menu_ui_mul(198), menu_ui_mul(16), 174);
         lbDisplay.DrawFlags = 0;
-        my_set_text_window(p_box->X + 4, p_box->Y + 4, p_box->Width - 8, p_box->Height - 8);
+        my_set_text_window(p_box->X + menu_ui_mul(4), p_box->Y + menu_ui_mul(4),
+          p_box->Width - menu_ui_mul(8), p_box->Height - menu_ui_mul(8));
         lbFontPtr = med_font;
 
-        box_w = p_box->Width - 8;
+        box_w = p_box->Width - menu_ui_mul(8);
 
         text = gui_strings[448];
         tx_width = my_string_width(text);
-        draw_text_purple_list2((box_w - tx_width) >> 1, 2, text, 0);
+        draw_text_purple_list2((box_w - tx_width) >> 1, menu_ui_mul(2), text, 0);
 
         text = gui_strings[410];
         tx_width = my_string_width(text);
-        draw_text_purple_list2((box_w - tx_width) >> 1, 247, text, 0);
+        draw_text_purple_list2((box_w - tx_width) >> 1, menu_ui_mul(247), text, 0);
 
         text = gui_strings[411];
         tx_width = my_string_width(text);
-        draw_text_purple_list2((box_w - tx_width) >> 1, 281, text, 0);
+        draw_text_purple_list2((box_w - tx_width) >> 1, menu_ui_mul(281), text, 0);
 
         p_box->Flags |= 0x8000;
-        copy_box_purple_list(p_box->X + 4, p_box->Y - 3, p_box->Width - 20, 0xE6u);
-        copy_box_purple_list(p_box->X + 4, p_box->Y + 251, p_box->Width - 8, 0x64u);
-        my_set_text_window(p_box->X + 4, p_box->ScrollWindowOffset + p_box->Y + 4,
-          p_box->Width - 20, p_box->ScrollWindowHeight);
+        copy_box_purple_list(p_box->X + menu_ui_mul(4), p_box->Y - menu_ui_mul(3),
+          p_box->Width - menu_ui_mul(20), menu_ui_mul(0xE6));
+        copy_box_purple_list(p_box->X + menu_ui_mul(4), p_box->Y + menu_ui_mul(251),
+          p_box->Width - menu_ui_mul(8), menu_ui_mul(0x64));
+        my_set_text_window(p_box->X + menu_ui_mul(4), p_box->ScrollWindowOffset + p_box->Y + menu_ui_mul(4),
+          p_box->Width - menu_ui_mul(20), p_box->ScrollWindowHeight);
         lbFontPtr = small_med_font;
     }
 
-    scr_y = 3;
+    scr_y = menu_ui_mul(3);
     tx_height = my_char_height('A');
     line = p_box->TextTopLine;
-    ln_height = tx_height + 4;
+    ln_height = tx_height + menu_ui_mul(4);
     while (line < 32)
     {
         if (scr_y + tx_height >= p_box->ScrollWindowHeight)
@@ -274,8 +283,8 @@ ubyte show_unkn21_box(struct ScreenTextBox *p_box)
         {
           if (is_research_weapon_allowed(line + 1))
           {
-              if (mouse_down_over_box_coords(text_window_x1, text_window_y1 + scr_y - 2,
-                text_window_x2, text_window_y1 + tx_height + scr_y + 2))
+              if (mouse_down_over_box_coords(text_window_x1, text_window_y1 + scr_y - menu_ui_mul(2),
+                text_window_x2, text_window_y1 + tx_height + scr_y + menu_ui_mul(2)))
               {
                   if (lbDisplay.LeftButton)
                   {
@@ -302,7 +311,7 @@ ubyte show_unkn21_box(struct ScreenTextBox *p_box)
               }
               lbDisplay.DrawFlags |= 0x8000;
               text = weapon_full_name(line + 1);
-              draw_text_purple_list2(3, scr_y, text, 0);
+              draw_text_purple_list2(menu_ui_mul(3), scr_y, text, 0);
               lbDisplay.DrawFlags = 0;
               scr_y += ln_height;
           }
@@ -312,8 +321,8 @@ ubyte show_unkn21_box(struct ScreenTextBox *p_box)
             ushort mtype;
 
             mtype = line + 1;
-            if (mouse_down_over_box_coords(text_window_x1, text_window_y1 + scr_y - 2,
-              text_window_x2, text_window_y1 + tx_height + scr_y + 2))
+            if (mouse_down_over_box_coords(text_window_x1, text_window_y1 + scr_y - menu_ui_mul(2),
+              text_window_x2, text_window_y1 + tx_height + scr_y + menu_ui_mul(2)))
             {
                 if (lbDisplay.LeftButton)
                 {
@@ -343,12 +352,12 @@ ubyte show_unkn21_box(struct ScreenTextBox *p_box)
             }
 
             text = fe_gtext_cybmod_group_type_name(mtype);
-            draw_text_purple_list2(3, scr_y + 1, text, 0);
+            draw_text_purple_list2(menu_ui_mul(3), scr_y + menu_ui_mul(1), text, 0);
 
             lbDisplay.DrawFlags |= 0x0080;
             lbDisplay.DrawFlags |= 0x8000;
             text = fe_gtext_cybmod_level(mtype);
-            draw_text_purple_list2(-1, scr_y + 1, text, 0);
+            draw_text_purple_list2(-menu_ui_mul(1), scr_y + menu_ui_mul(1), text, 0);
             lbDisplay.DrawFlags = 0;
             scr_y += tx_height + p_box->LineSpacing;
         }
@@ -356,14 +365,15 @@ ubyte show_unkn21_box(struct ScreenTextBox *p_box)
     }
 
     lbDisplay.DrawFlags = 0;
-    my_set_text_window(p_box->X + 4, p_box->Y + 4, p_box->Width - 8, p_box->Height - 8);
+    my_set_text_window(p_box->X + menu_ui_mul(4), p_box->Y + menu_ui_mul(4),
+      p_box->Width - menu_ui_mul(8), p_box->Height - menu_ui_mul(8));
     lbFontPtr = med_font;
     if (research_on_weapons)
     {
         if (research.CurrentWeapon != -1)
         {
             text = weapon_full_name(research.CurrentWeapon + 1);
-            draw_text_purple_list2(4, 25, text, 0);
+            draw_text_purple_list2(menu_ui_mul(4), menu_ui_mul(25), text, 0);
         }
     }
     else
@@ -375,7 +385,7 @@ ubyte show_unkn21_box(struct ScreenTextBox *p_box)
             mtype = research.CurrentMod + 1;
             snprint_cybmod_type_long_name(locstr, sizeof(locstr), mtype);
             text = loctext_to_gtext(locstr);
-            draw_text_purple_list2(4, 25, text, 0);
+            draw_text_purple_list2(menu_ui_mul(4), menu_ui_mul(25), text, 0);
         }
     }
 
@@ -387,33 +397,33 @@ ubyte show_unkn21_box(struct ScreenTextBox *p_box)
         else
             sprintf(locstr, "%ld", research.ModFunding);
         text = loctext_to_gtext(locstr);
-        tx_width = LbTextStringWidth(text);
-        scr_x = (100 - tx_width - 5) >> 1;
+        tx_width = my_string_width(text);
+        scr_x = (menu_ui_mul(100) - tx_width - menu_ui_mul(5)) >> 1;
         lbDisplay.DrawFlags |= 0x8000;
-        draw_text_purple_list2(scr_x, 263, text, 0);
+        draw_text_purple_list2(scr_x, menu_ui_mul(263), text, 0);
         lbDisplay.DrawFlags &= ~0x8000;
         lbFontPtr = small_font;
-        draw_text_purple_list2(scr_x + tx_width, 268, misc_text[1], 0);
+        draw_text_purple_list2(scr_x + tx_width, menu_ui_mul(268), misc_text[1], 0);
 
         lbFontPtr = med_font;
-        tx_width = LbSprFontCharWidth(lbFontPtr, '/');
-        draw_text_purple_list2((200 - tx_width) >> 1, 263, misc_text[2], 0);
+        tx_width = my_char_width('/');
+        draw_text_purple_list2((menu_ui_mul(200) - tx_width) >> 1, menu_ui_mul(263), misc_text[2], 0);
 
         if (research_on_weapons)
             sprintf(locstr, "%d", 100 * weapon_defs[research.CurrentWeapon + 1].Funding);
         else
             sprintf(locstr, "%d", 100 * mod_defs[research.CurrentMod + 1].Funding);
         text = loctext_to_gtext(locstr);
-        tx_width = LbTextStringWidth(text);
-        scr_x = ((100 - tx_width - 5) >> 1) + 100;
-        draw_text_purple_list2(scr_x, 263, text, 0);
+        tx_width = my_string_width(text);
+        scr_x = ((menu_ui_mul(100) - tx_width - menu_ui_mul(5)) >> 1) + menu_ui_mul(100);
+        draw_text_purple_list2(scr_x, menu_ui_mul(263), text, 0);
         lbFontPtr = small_font;
-        draw_text_purple_list2(scr_x + tx_width, 268, misc_text[1], 0);
+        draw_text_purple_list2(scr_x + tx_width, menu_ui_mul(268), misc_text[1], 0);
 
         lbFontPtr = med_font;
 
-        if (mouse_down_over_box_coords(p_box->X + 5, p_box->Y + 262,
-          p_box->X + 203, p_box->Y + 278))
+        if (mouse_down_over_box_coords(p_box->X + menu_ui_mul(5), p_box->Y + menu_ui_mul(262),
+          p_box->X + menu_ui_mul(203), p_box->Y + menu_ui_mul(278)))
         {
             if (lbDisplay.LeftButton)
             {
@@ -448,12 +458,12 @@ ubyte show_unkn21_box(struct ScreenTextBox *p_box)
 
     {
         sprintf(locstr, "%d", research.Scientists);
-        scr_x = (200 - LbTextStringWidth(locstr)) >> 1;
+        scr_x = (menu_ui_mul(200) - my_string_width(locstr)) >> 1;
         text = loctext_to_gtext(locstr);
-        draw_text_purple_list2(scr_x, 297, text, 0);
+        draw_text_purple_list2(scr_x, menu_ui_mul(297), text, 0);
         text = gui_strings[535];
         tx_width = my_string_width(text);
-        draw_text_purple_list2((p_box->Width - 8 - tx_width) >> 1, 315, text, 0);
+        draw_text_purple_list2((p_box->Width - menu_ui_mul(8) - tx_width) >> 1, menu_ui_mul(315), text, 0);
     }
 
     for (i = 0; i < 2; i++)
@@ -631,12 +641,13 @@ ubyte show_research_graph(struct ScreenBox *box)
         draw_chartxy_axis_y_grid(x, y, w, h, 10);
         draw_chartxy_axis_x_grid(x, y, w, h, 10);
 
-        draw_text_purple_list2(x - 12, y + h + 6, misc_text[0], 0);
+        draw_text_purple_list2(x - menu_ui_mul(12), y + h + menu_ui_mul(6), misc_text[0], 0);
         lbFontPtr = med_font;
-        my_set_text_window(box->X + 4, box->Y + 4, box->Width - 8,  box->Height - 8);
+        my_set_text_window(box->X + menu_ui_mul(4), box->Y + menu_ui_mul(4),
+          box->Width - menu_ui_mul(8), box->Height - menu_ui_mul(8));
         text = gui_strings[453];
         twidth = my_string_width(text);
-        draw_text_purple_list2((box->Width - 8 - twidth) >> 1, 290, text, 0);
+        draw_text_purple_list2((box->Width - menu_ui_mul(8) - twidth) >> 1, menu_ui_mul(290), text, 0);
         text = gui_strings[452];
         draw_unkn20_subfunc_01(10, 31, text, 2);
 
@@ -708,7 +719,7 @@ void init_research_screen_boxes(void)
 #ifdef EXPERIMENTAL_MENU_CENTER_H
     scr_h = global_apps_bar_box.Y;
 #else
-    scr_h = 432;
+    scr_h = global_apps_bar_box.Y;
 #endif
 
     init_screen_box(&research_graph_box, 7u, 103u, 409u, 322, 6);
@@ -750,8 +761,8 @@ void init_research_screen_boxes(void)
 
     research_graph_box.SpecialDrawFn = show_research_graph;
 
-    research_unkn21_box.ScrollWindowHeight = 180;
-    research_unkn21_box.ScrollWindowOffset += 41;
+    research_unkn21_box.ScrollWindowHeight = menu_ui_mul(180);
+    research_unkn21_box.ScrollWindowOffset += menu_ui_mul(41);
 
     lbFontPtr = med2_font;
 
@@ -759,13 +770,13 @@ void init_research_screen_boxes(void)
         text = gui_strings[417];
     else
         text = gui_strings[418];
-    research_submit_button.Width = my_string_width(text) + 4;
+    research_submit_button.Width = my_string_width(text) + menu_ui_mul(4);
 
     if (my_string_width(gui_strings[451]) <= my_string_width(gui_strings[450]))
         text = gui_strings[450];
     else
         text = gui_strings[451];
-    unkn12_WEAPONS_MODS_button.Width = my_string_width(text) + 4;
+    unkn12_WEAPONS_MODS_button.Width = my_string_width(text) + menu_ui_mul(4);
 
     // Reposition the components to current resolution
 
@@ -787,13 +798,13 @@ void init_research_screen_boxes(void)
     research_unkn21_box.Y = research_progress_button.Y;
     research_graph_box.Y = research_unkn21_box.Y + research_unkn21_box.Height - research_graph_box.Height;
 
-    space_w = 5;
-    space_h = 5;
+    space_w = menu_ui_mul(5);
+    space_h = menu_ui_mul(5);
     research_submit_button.X = research_unkn21_box.X + space_w;
     research_submit_button.Y = research_unkn21_box.Y +
-      research_unkn21_box.ScrollWindowOffset + research_unkn21_box.ScrollWindowHeight + 9;
+      research_unkn21_box.ScrollWindowOffset + research_unkn21_box.ScrollWindowHeight + menu_ui_mul(9);
     unkn12_WEAPONS_MODS_button.X = research_unkn21_box.X + research_unkn21_box.Width -
-      SCROLL_BAR_WIDTH - space_w - unkn12_WEAPONS_MODS_button.Width;
+      menu_ui_mul(SCROLL_BAR_WIDTH) - space_w - unkn12_WEAPONS_MODS_button.Width;
     unkn12_WEAPONS_MODS_button.Y = research_submit_button.Y;
 
     // Middle of first half od the panel

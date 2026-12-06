@@ -527,17 +527,17 @@ void draw_agent_panel_shape(struct ScreenShape *shape, ushort spridx, ubyte gbst
     } else {
         lbDisplay.DrawFlags = 0;
     }
-    draw_sprite_purple_list(shape->PtX[0] - 59, shape->PtY[2] - 3,
+    draw_sprite_purple_list(shape->PtX[0] - menu_ui_mul(59), shape->PtY[2] - menu_ui_mul(3),
       &fe_icons_sprites[139]);
     if ((gbstate == GBxSta_HLIGHT2) || (gbstate == GBxSta_HLIGHT1)) {
         lbDisplay.DrawFlags = 0;
     }
     if (gbstate == GBxSta_HLIGHT2) {
-        draw_sprite_purple_list(shape->PtX[0] - 59, shape->PtY[2] - 3,
+        draw_sprite_purple_list(shape->PtX[0] - menu_ui_mul(59), shape->PtY[2] - menu_ui_mul(3),
           &fe_icons_sprites[144]);
     }
     lbDisplay.DrawFlags |= 0x8000;
-    draw_sprite_purple_list(shape->PtX[1] - 16, shape->PtY[1] + 8,
+    draw_sprite_purple_list(shape->PtX[1] - menu_ui_mul(16), shape->PtY[1] + menu_ui_mul(8),
       &fe_icons_sprites[spridx]);
     lbDisplay.DrawFlags &= ~0x8000;
 
@@ -551,8 +551,9 @@ void draw_agent_panel_shape(struct ScreenShape *shape, ushort spridx, ubyte gbst
  */
 TbBool mouse_over_agent_panel_shape(struct ScreenShape *shape)
 {
-    return (mouse_move_over_rect_adv(shape->PtX[0] + 6, shape->PtY[0] - 6, 30, 15, 0) ||
-      mouse_move_over_rect_adv(shape->PtX[1], shape->PtY[1], 98, 18, 0));
+    return (mouse_move_over_rect_adv(shape->PtX[0] + menu_ui_mul(6), shape->PtY[0] - menu_ui_mul(6),
+        menu_ui_mul(30), menu_ui_mul(15), 0) ||
+      mouse_move_over_rect_adv(shape->PtX[1], shape->PtY[1], menu_ui_mul(98), menu_ui_mul(18), 0));
 }
 
 ubyte input_equip_agent_panel_shape(struct ScreenShape *shape, sbyte nagent)
@@ -664,19 +665,20 @@ ubyte flashy_draw_draw_equip_agent_name_shape(struct ScreenShape *p_shape, ubyte
 void draw_equip_agent_name_shape(struct ScreenShape *p_shape, ubyte gbstate)
 {
     lbDisplay.DrawFlags = Lb_SPRITE_TRANSPAR4;
-    draw_box_purple_list(p_shape->PtX[0] - 3, p_shape->PtY[0] - 3,
-      168, 24, 56);
-    draw_triangle_purple_list(p_shape->PtX[1] + 7, p_shape->PtY[1] - 3,
-      p_shape->PtX[2] + 1, p_shape->PtY[2] + 3,
-      p_shape->PtX[2] + 1, p_shape->PtY[1] - 3, 56);
+    draw_box_purple_list(p_shape->PtX[0] - menu_ui_mul(3), p_shape->PtY[0] - menu_ui_mul(3),
+      menu_ui_mul(168), menu_ui_mul(24), 56);
+    draw_triangle_purple_list(p_shape->PtX[1] + menu_ui_mul(7), p_shape->PtY[1] - menu_ui_mul(3),
+      p_shape->PtX[2] + menu_ui_mul(1), p_shape->PtY[2] + menu_ui_mul(3),
+      p_shape->PtX[2] + menu_ui_mul(1), p_shape->PtY[1] - menu_ui_mul(3), 56);
     lbDisplay.DrawFlags = 0;
     flashy_draw_purple_shape(p_shape);
     if ((selected_agent >= 0) && (selected_agent < 4))
     {
         const char *name;
         lbFontPtr = med_font;
-        my_set_text_window(p_shape->PtX[0] + 4, p_shape->PtY[0] + 4,
-          p_shape->PtX[2] - p_shape->PtX[0] - 1, p_shape->PtY[2] - p_shape->PtY[0] + 1);
+        my_set_text_window(p_shape->PtX[0] + menu_ui_mul(4), p_shape->PtY[0] + menu_ui_mul(4),
+          p_shape->PtX[2] - p_shape->PtX[0] - menu_ui_mul(1),
+          p_shape->PtY[2] - p_shape->PtY[0] + menu_ui_mul(1));
         name = get_cryo_agent_name(selected_agent);
         draw_text_purple_list2(0, 0, name, 0);
     }
@@ -709,7 +711,7 @@ void draw_discrete_rects_bar_bk(struct ScreenBoxBase *box, const char *text, TbP
 
     // Dimensions of one rectangle on the bar
     rect_w = 9 * box->Width / (n_rects * 10);
-    rect_h = 7;
+    rect_h = menu_ui_mul(7);
 
     my_set_text_window(box->X, box->Y, box->Width, box->Height);
     lbDisplay.DrawFlags = Lb_TEXT_HALIGN_CENTER;
@@ -733,7 +735,7 @@ void draw_discrete_rects_bar_lv(struct ScreenBoxBase *box, int lv, int lv_max, T
 
     // Dimensions of one rectangle on the bar
     rect_w = 9 * box->Width / (n_rects * 10);
-    rect_h = 7;
+    rect_h = menu_ui_mul(7);
 
     cy = box->Y + box->Height - rect_h;
     for (n = 0; n < n_rects; n++)
@@ -907,16 +909,25 @@ void init_weapon_anim(ubyte weapon)
 void weapon_flic_data_to_screen(void)
 {
     TbPixel *frame_buf;
-    short w, h;
+    short w, h, x, y;
     ubyte anislot;
 
     anislot = AniSl_EQVIEW;
     frame_buf = embanim_type_get_output_buffer(anislot);
 
-    w = equip_display_box.Width - 8;
-    h = w * 7 / 10;
+    /* The frame buffer is stored with the FLI's own line width. The copy
+       uses the graphics window width as that stride, so the window has to
+       match the animation instead of the scaled panel. */
+    if (!embanim_flic_dimensions(anislot, &w, &h)) {
+        w = 200;
+        h = 140;
+    }
+    x = equip_display_box.X + menu_ui_mul(4);
+    y = equip_display_box.Y + menu_ui_mul(4);
+    if (w < equip_display_box.Width - menu_ui_mul(8))
+        x += (equip_display_box.Width - menu_ui_mul(8) - w) / 2;
 
-    LbScreenSetGraphicsWindow(equip_display_box.X + 4, equip_display_box.Y + 4, w, h);
+    LbScreenSetGraphicsWindow(x, y, w, h);
     // Frame zero means animation didn't started yet; use the opportunity to copy
     // clean background to the animation playback buffer
     if (embanim_current_frame_number(anislot) == 0) {
@@ -932,8 +943,9 @@ void weapon_flic_data_to_screen(void)
 
 TbBool input_display_box_content_wep(struct ScreenTextBox *p_box)
 {
-    if (mouse_down_over_box_coords(p_box->X + 4,
-      p_box->Y + 4, p_box->X + p_box->Width - 4, p_box->Y + 4 + 140))
+    if (mouse_down_over_box_coords(p_box->X + menu_ui_mul(4),
+      p_box->Y + menu_ui_mul(4), p_box->X + p_box->Width - menu_ui_mul(4),
+      p_box->Y + menu_ui_mul(4) + menu_ui_mul(140)))
     {
         if (lbDisplay.LeftButton)
         {
@@ -971,8 +983,8 @@ void draw_display_box_content_wep(struct ScreenTextBox *p_box)
     {
     case DiBoxCt_TEXT:
         lbFontPtr = p_box->Font;
-        my_set_text_window(p_box->X + 4, p_box->ScrollWindowOffset + p_box->Y + 4,
-          p_box->Width - 20, p_box->ScrollWindowHeight + 23);
+        my_set_text_window(p_box->X + menu_ui_mul(4), p_box->ScrollWindowOffset + p_box->Y + menu_ui_mul(4),
+          p_box->Width - menu_ui_mul(20), p_box->ScrollWindowHeight + menu_ui_mul(23));
         flashy_draw_text(0, 0, p_box->Text, p_box->TextSpeed, p_box->TextTopLine,
           &p_box->TextFadePos, 0);
         break;
@@ -990,18 +1002,37 @@ void draw_display_box_content_wep(struct ScreenTextBox *p_box)
 ubyte display_weapon_info(struct ScreenTextBox *box)
 {
     short stridx;
-    struct ScreenBoxBase categ_box = {box->X + 8, box->Y + 148, 192, 17};
-    struct ScreenBoxBase power_box = {box->X + 8, box->Y + 177, 192, 17};
-    struct ScreenBoxBase range_box = {box->X + 8, box->Y + 202, 192, 17};
-    struct ScreenBoxBase energ_box = {box->X + 8, box->Y + 227, 192, 17};
+    int s;
+    struct ScreenBoxBase categ_box;
+    struct ScreenBoxBase power_box;
+    struct ScreenBoxBase range_box;
+    struct ScreenBoxBase energ_box;
+
+    s = menu_ui_scale();
+    categ_box.X = box->X + 8 * s;
+    categ_box.Y = box->Y + 148 * s;
+    categ_box.Width = 192 * s;
+    categ_box.Height = 17 * s;
+    power_box.X = box->X + 8 * s;
+    power_box.Y = box->Y + 177 * s;
+    power_box.Width = 192 * s;
+    power_box.Height = 17 * s;
+    range_box.X = box->X + 8 * s;
+    range_box.Y = box->Y + 202 * s;
+    range_box.Width = 192 * s;
+    range_box.Height = 17 * s;
+    energ_box.X = box->X + 8 * s;
+    energ_box.Y = box->Y + 227 * s;
+    energ_box.Width = 192 * s;
+    energ_box.Height = 17 * s;
 
     if ((box->Flags & GBxFlg_BkgndDrawn) == 0)
     {
         lbDisplay.DrawFlags = Lb_SPRITE_TRANSPAR4;
-        draw_box_purple_list(box->X + 4, box->Y + 158,
-            box->Width - 8, 13, 56);
-        draw_box_purple_list(box->X + 4, box->Y + 174,
-            box->Width - 8, 73, 56);
+        draw_box_purple_list(box->X + menu_ui_mul(4), box->Y + menu_ui_mul(158),
+            box->Width - menu_ui_mul(8), menu_ui_mul(13), 56);
+        draw_box_purple_list(box->X + menu_ui_mul(4), box->Y + menu_ui_mul(174),
+            box->Width - menu_ui_mul(8), menu_ui_mul(73), 56);
 
         draw_text_property_bk(&categ_box, gui_strings[426]);
         draw_discrete_rects_bar_bk(&power_box, gui_strings[427], byte_155174);
@@ -1010,9 +1041,11 @@ ubyte display_weapon_info(struct ScreenTextBox *box)
 
         lbDisplay.DrawFlags = 0;
         box->Flags |= GBxFlg_BkgndDrawn;
-        copy_box_purple_list(box->X + 4, box->Y + 146, box->Width - 8, box->Height - 143);
+        copy_box_purple_list(box->X + menu_ui_mul(4), box->Y + menu_ui_mul(146),
+          box->Width - menu_ui_mul(8), box->Height - menu_ui_mul(143));
     }
-    my_set_text_window(box->X + 4, box->Y + 4, box->Width - 8, box->Height - 8);
+    my_set_text_window(box->X + menu_ui_mul(4), box->Y + menu_ui_mul(4),
+      box->Width - menu_ui_mul(8), box->Height - menu_ui_mul(8));
 
     if (selected_weapon == 0)
         return 0;
@@ -1038,7 +1071,7 @@ ubyte display_weapon_info(struct ScreenTextBox *box)
     equip_cost_box.DrawFn(&equip_cost_box);
 
     // Add control hotspot for the view / description switch
-    draw_hotspot_purple_list(box->X + box->Width / 2, box->Y + 104);
+    draw_hotspot_purple_list(box->X + box->Width / 2, box->Y + menu_ui_mul(104));
     draw_display_box_content_wep(box);
     input_display_box_content_wep(box);
 
@@ -1086,25 +1119,25 @@ ubyte show_weapon_list(struct ScreenTextBox *box)
           text_window_x2 - text_window_x1 + 1,
           text_window_y2 - text_window_y1 + 1, 56);
         lbDisplay.DrawFlags = 0;
-        my_set_text_window(box->X + 4, box->Y + 4,
-          box->Width - 8, box->Height - 8);
+        my_set_text_window(box->X + menu_ui_mul(4), box->Y + menu_ui_mul(4),
+          box->Width - menu_ui_mul(8), box->Height - menu_ui_mul(8));
         lbFontPtr = med_font;
 
         w1 = box->Width;
         w2 = my_string_width(gui_strings[425]);
-        draw_text_purple_list2((((w1 - w2) >> 1) - 3), 2, gui_strings[425], 0);
+        draw_text_purple_list2((((w1 - w2) >> 1) - menu_ui_mul(3)), menu_ui_mul(2), gui_strings[425], 0);
         box->Flags |= 0x8000;
         copy_box_purple_list(box->X + 4, box->Y - 3,
           box->Width - 20, box->Height + 6);
     }
-    my_set_text_window(box->X + 4, box->ScrollWindowOffset + box->Y + 4,
-      box->Width - 20, box->ScrollWindowHeight + 23);
+    my_set_text_window(box->X + menu_ui_mul(4), box->ScrollWindowOffset + box->Y + menu_ui_mul(4),
+      box->Width - menu_ui_mul(20), box->ScrollWindowHeight + menu_ui_mul(23));
     lbFontPtr = small_med_font;
-    h0 = 3;
+    h0 = menu_ui_mul(3);
     p_spr = &fepanel_sprites[15 + 0];
-    sheight = p_spr->SHeight;
+    sheight = p_spr->SHeight * menu_ui_scale();
 
-    for (wep_line = box->TextTopLine; (wep_line < WEP_TYPES_COUNT) && (h0 + sheight < box->ScrollWindowHeight + 23); wep_line++)
+    for (wep_line = box->TextTopLine; (wep_line < WEP_TYPES_COUNT) && (h0 + sheight < box->ScrollWindowHeight + menu_ui_mul(23)); wep_line++)
     {
         short msy, msx;
         short y1, y2;
@@ -1118,8 +1151,8 @@ ubyte show_weapon_list(struct ScreenTextBox *box)
         msy = lbDisplay.GraphicsScreenHeight < 400 ? 2 * lbDisplay.MouseY : lbDisplay.MouseY;
         msx = lbDisplay.GraphicsScreenHeight < 400 ? 2 * lbDisplay.MouseX : lbDisplay.MouseX;
 
-        y1 = text_window_y1 + h0 - 1;
-        y2 = text_window_y1 + h0 + sheight + 1;
+        y1 = text_window_y1 + h0 - menu_ui_mul(1);
+        y2 = text_window_y1 + h0 + sheight + menu_ui_mul(1);
         if (over_box_coords(msx, msy, text_window_x1, y1, text_window_x2, y2))
         {
             if (lbDisplay.LeftButton)
@@ -1138,28 +1171,31 @@ ubyte show_weapon_list(struct ScreenTextBox *box)
             lbDisplay.DrawFlags = 0;
             lbDisplay.DrawColour = 247;
         }
-        struct TbSprite *p_spr;
+        struct TbSprite *p_icon;
 
-        p_spr = &fepanel_sprites[weapon_sprite_index(wtype, true)];
+        p_icon = &fepanel_sprites[weapon_sprite_index(wtype, true)];
         lbDisplay.DrawFlags |= 0x8000;
-        draw_sprite_purple_list(text_window_x1 + 2, h0 + text_window_y1, p_spr);
+        draw_sprite_purple_list(text_window_x1 + menu_ui_mul(2), h0 + text_window_y1, p_icon);
         lbDisplay.DrawFlags &= ~0x8000;
         text = weapon_full_name(wtype);
-        p_spr = &fepanel_sprites[15 + wtype - 1];
-        draw_text_purple_list2(p_spr->SWidth + 4, h0 + 1, text, 0);
-        h0 += sheight + 3;
+        draw_text_purple_list2(p_icon->SWidth * menu_ui_scale() + menu_ui_mul(4),
+          h0 + menu_ui_mul(1), text, 0);
+        h0 += sheight + menu_ui_mul(3);
     }
     return 0;
 }
 
 void draw_weapon_slot(short x, short y)
 {
+    int s;
+
+    s = menu_ui_scale();
     lbDisplay.DrawFlags = Lb_SPRITE_TRANSPAR4;
-    draw_box_purple_list(x, y, 0x9Au, 0xFu, 243);
-    draw_box_purple_list(x + 27, y + 15, 0x7Fu, 0xCu, 243);
-    draw_box_purple_list(x + 27, y + 27, 0x9Au, 0xFu, 243);
-    draw_triangle_purple_list(x + 1, y + 15, x + 27, y + 15, x + 27, y + 41, 243);
-    draw_triangle_purple_list(x + 154, y, x + 181, y + 27, x + 154, y + 27, 243);
+    draw_box_purple_list(x, y, 0x9A * s, 0xF * s, 243);
+    draw_box_purple_list(x + 27 * s, y + 15 * s, 0x7F * s, 0xC * s, 243);
+    draw_box_purple_list(x + 27 * s, y + 27 * s, 0x9A * s, 0xF * s, 243);
+    draw_triangle_purple_list(x + s, y + 15 * s, x + 27 * s, y + 15 * s, x + 27 * s, y + 41 * s, 243);
+    draw_triangle_purple_list(x + 154 * s, y, x + 181 * s, y + 27 * s, x + 154 * s, y + 27 * s, 243);
 }
 
 void draw_fourpack_slots(short x, short y, ubyte fp)
@@ -1187,19 +1223,19 @@ void draw_fourpack_slots(short x, short y, ubyte fp)
     }
 
     lbDisplay.DrawFlags = 0;
-    draw_box_purple_list(x + 28, y + 8, 4u, 4u, 174);
+    draw_box_purple_list(x + menu_ui_mul(28), y + menu_ui_mul(8), menu_ui_mul(4), menu_ui_mul(4), 174);
 
     if (fpcount == 1)
         lbDisplay.DrawFlags = Lb_SPRITE_TRANSPAR4;
-    draw_box_purple_list(x + 28, y + 30, 4u, 4u, 174);
+    draw_box_purple_list(x + menu_ui_mul(28), y + menu_ui_mul(30), menu_ui_mul(4), menu_ui_mul(4), 174);
 
     if (fpcount == 2)
         lbDisplay.DrawFlags = Lb_SPRITE_TRANSPAR4;
-    draw_box_purple_list(x + 150, y + 8, 4u, 4u, 174);
+    draw_box_purple_list(x + menu_ui_mul(150), y + menu_ui_mul(8), menu_ui_mul(4), menu_ui_mul(4), 174);
 
     if (fpcount == 3)
         lbDisplay.DrawFlags = Lb_SPRITE_TRANSPAR4;
-    draw_box_purple_list(x + 150, y + 30, 4u, 4u, 174);
+    draw_box_purple_list(x + menu_ui_mul(150), y + menu_ui_mul(30), menu_ui_mul(4), menu_ui_mul(4), 174);
 }
 
 void show_weapon_slot(short scr_x, short scr_y, WeaponType wtype)
@@ -1219,7 +1255,7 @@ void show_weapon_slot(short scr_x, short scr_y, WeaponType wtype)
     lbDisplay.DrawFlags = 0;
     if ((mo_weapon == 0) && lbDisplay.LeftButton)
     {
-        if (mouse_down_over_box_coords(scr_x, scr_y, scr_x + 181, scr_y + 42))
+        if (mouse_down_over_box_coords(scr_x, scr_y, scr_x + menu_ui_mul(181), scr_y + menu_ui_mul(42)))
         {
             lbDisplay.LeftButton = 0;
             mo_weapon = wtype;
@@ -1231,7 +1267,7 @@ void show_weapon_slot(short scr_x, short scr_y, WeaponType wtype)
 
     if ((mo_weapon != 0) && !lbDisplay.MLeftButton)
     {
-        if (mouse_move_over_box_coords(scr_x, scr_y, scr_x + 181, scr_y + 42))
+        if (mouse_move_over_box_coords(scr_x, scr_y, scr_x + menu_ui_mul(181), scr_y + menu_ui_mul(42)))
         {
             selected_weapon = wtype;
             switch_equip_offer_to_sell();
@@ -1254,16 +1290,16 @@ ubyte show_weapon_slots(struct ScreenBox *p_box)
     short slot;
     WeaponType wtype;
 
-    scr_x = p_box->X + 5;
+    scr_x = p_box->X + menu_ui_mul(5);
     if ((p_box->Flags & GBxFlg_TextCopied) == 0)
     {
         short slot;
 
-        scr_y = p_box->Y + 5;
+        scr_y = p_box->Y + menu_ui_mul(5);
         for (slot = 0; slot < 6; slot++)
         {
             draw_weapon_slot(scr_x, scr_y);
-            scr_y += 44;
+            scr_y += menu_ui_mul(44);
         }
         copy_box_purple_list(p_box->X - 3, p_box->Y - 3, p_box->Width + 6, p_box->Height + 6);
         p_box->Flags |= GBxFlg_TextCopied;
@@ -1272,7 +1308,7 @@ ubyte show_weapon_slots(struct ScreenBox *p_box)
     if (selected_agent < 0)
         return 0;
 
-    scr_y = p_box->Y + 5;
+    scr_y = p_box->Y + menu_ui_mul(5);
     slot = 0;
     for (wtype = WEP_NULL + 1; wtype < WEP_TYPES_COUNT; wtype++)
     {
@@ -1297,7 +1333,7 @@ ubyte show_weapon_slots(struct ScreenBox *p_box)
         {
             show_weapon_slot(scr_x, scr_y, wtype);
             slot++;
-            scr_y += 44;
+            scr_y += menu_ui_mul(44);
         }
     }
     return 0;
@@ -1315,7 +1351,7 @@ void init_equip_screen_boxes(void)
 #ifdef EXPERIMENTAL_MENU_CENTER_H
     scr_h = global_apps_bar_box.Y;
 #else
-    scr_h = 432;
+    scr_h = global_apps_bar_box.Y;
 #endif
 
     init_screen_text_box(&equip_list_head_box, 7u, 122u, 191u, 22,
@@ -1339,29 +1375,29 @@ void init_equip_screen_boxes(void)
     equip_cost_box.Text2 = equip_cost_text;
     equip_display_box.DrawTextFn = display_weapon_info;
     equip_display_box.Flags |= (GBxFlg_RadioBtn|GBxFlg_IsMouseOver);
-    equip_display_box.ScrollWindowHeight = 117;
+    equip_display_box.ScrollWindowHeight = menu_ui_mul(117);
 
     equip_list_head_box.DrawTextFn = show_title_box;
     equip_list_head_box.Text = gui_strings[408];
     equip_list_head_box.Font = med_font;
 
-    equip_list_box.ScrollWindowOffset += 27;
+    equip_list_box.ScrollWindowOffset += menu_ui_mul(27);
     equip_list_box.DrawTextFn = show_weapon_list;
     equip_list_box.Flags |= (GBxFlg_RadioBtn|GBxFlg_IsMouseOver);
-    equip_list_box.LineHeight = fepanel_sprites[15].SHeight + 3;
-    equip_list_box.ScrollWindowHeight -= 27;
+    equip_list_box.LineHeight = fepanel_sprites[15].SHeight * menu_ui_scale() + menu_ui_mul(3);
+    equip_list_box.ScrollWindowHeight -= menu_ui_mul(27);
 
     lbFontPtr = med2_font;
     if (my_string_width(gui_strings[436]) <= my_string_width(gui_strings[407]))
         text = gui_strings[407];
     else
         text = gui_strings[436];
-    equip_offer_buy_button.Width = my_string_width(text) + 4;
+    equip_offer_buy_button.Width = my_string_width(text) + menu_ui_mul(4);
     equip_offer_buy_button.CallBackFn = do_equip_offer_buy;
 
     init_screen_button(&equip_all_agents_button, 7u, 96u,
       gui_strings[534], 6, med2_font, 1, 0);
-    equip_all_agents_button.Width = 165;
+    equip_all_agents_button.Width = menu_ui_mul(165);
     equip_all_agents_button.RadioValue = 4;
     equip_all_agents_button.Flags |= GBxFlg_RadioBtn;
     equip_all_agents_button.Radio = (ubyte *)&selected_agent;
@@ -1438,10 +1474,10 @@ void init_equip_screen_shapes(void)
 
     scr_w = lbDisplay.GraphicsWindowWidth;
 
-    start_x = (scr_w - 640) / 2;
+    start_x = (scr_w - menu_ui_mul(640)) / 2;
 
-    x = 178 + start_x;
-    y = 72;
+    x = menu_ui_mul(178) + start_x;
+    y = menu_ui_mul(72);
     for (i = 0; i < 4; i++)
     {
         struct ScreenShape *p_shp;
@@ -1450,12 +1486,12 @@ void init_equip_screen_shapes(void)
         init_screen_shape(p_shp, x, y,
           agent_panel_shape_points_x, agent_panel_shape_points_y,
           sizeof(agent_panel_shape_points_x)/sizeof(agent_panel_shape_points_x[0]),
-          0x0100, 0x0100, 6);
+          0x0100 * menu_ui_scale(), 0x0100 * menu_ui_scale(), 6);
         p_shp->Colour = 0xAE;
-        x += 110;
+        x += menu_ui_mul(110);
     }
-    x = 7 + start_x;
-    y = 72;
+    x = menu_ui_mul(7) + start_x;
+    y = menu_ui_mul(72);
     i = 4;
     {
         struct ScreenShape *p_shp;
@@ -1464,7 +1500,7 @@ void init_equip_screen_shapes(void)
         init_screen_shape(p_shp, x, y,
           agent_name_shape_points_x, agent_name_shape_points_y,
           sizeof(agent_name_shape_points_x)/sizeof(agent_name_shape_points_x[0]),
-          0x0100, 0x0100, 6);
+          0x0100 * menu_ui_scale(), 0x0100 * menu_ui_scale(), 6);
         p_shp->Colour = 0x0F7;
     }
 }

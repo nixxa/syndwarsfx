@@ -28,6 +28,7 @@
 #include <stdlib.h>
 
 #include "display.h"
+#include "feappbar.h"
 #include "femain.h"
 #include "fenet.h"
 #include "guiboxes.h"
@@ -57,6 +58,11 @@ short word_155744[] = {
 
 short *dword_1C529C[6] = { NULL, };
 short *landmap_2B4 = NULL;
+
+static short world_px(int design)
+{
+    return (short)(design * menu_ui_scale());
+}
 
 struct ScreenTextBox world_city_info_box = {0};
 struct ScreenButton world_info_ACCEPT_button = {0};
@@ -158,9 +164,10 @@ ubyte show_world_city_info_box(struct ScreenTextBox *p_box)
     lbDisplay.DrawFlags |= Lb_TEXT_HALIGN_CENTER;
     lbFontPtr = small_med_font;
     tx_height = my_char_height('A');
-    my_set_text_window(p_box->X + 3, p_box->Y + 4, p_box->Width - 6, p_box->Height - 8);
-    scr_y = 4;
-    ln_height = tx_height + 4;
+    my_set_text_window(p_box->X + world_px(3), p_box->Y + world_px(4),
+      p_box->Width - world_px(6), p_box->Height - world_px(8));
+    scr_y = world_px(4);
+    ln_height = tx_height + world_px(4);
     for (i = 0; i < 6; i++)
     {
         const char *text;
@@ -201,8 +208,8 @@ TbBool draw_world_landmass_projector_startup(struct ScreenBox *p_box)
         short tx, ty;
         short x2, y2;
 
-        tx = p_box->Timer2 * (word_1C488A[i] + p_box->X - proj_origin.X);
-        ty = p_box->Timer2 * (word_1C4896[i] + p_box->Y - proj_origin.Y);
+        tx = p_box->Timer2 * (p_box->X + world_px(word_1C488A[i]) - proj_origin.X);
+        ty = p_box->Timer2 * (p_box->Y + world_px(word_1C4896[i]) - proj_origin.Y);
         x2 = proj_origin.X + (tx / 24);
         y2 = proj_origin.Y + (ty / 24);
 
@@ -211,8 +218,8 @@ TbBool draw_world_landmass_projector_startup(struct ScreenBox *p_box)
         lbDisplay.DrawFlags = 0;
         draw_sprite_purple_list(x2 - 1, y2 - 1, &fe_mouseptr_sprites[12]);
 
-        tx = p_box->Timer2 * (word_1C48A2[i] + p_box->X - proj_origin.X);
-        ty = p_box->Timer2 * (word_1C48AE[i] + p_box->Y - proj_origin.Y);
+        tx = p_box->Timer2 * (p_box->X + world_px(word_1C48A2[i]) - proj_origin.X);
+        ty = p_box->Timer2 * (p_box->Y + world_px(word_1C48AE[i]) - proj_origin.Y);
         x2 = proj_origin.X + (tx / 24);
         y2 = proj_origin.Y + (ty / 24);
 
@@ -263,8 +270,8 @@ TbBool draw_world_landmass_shape(struct ScreenBox *p_box)
             py = arr[tmc + 1];
             if ((landmap_8BC != 0) && (px != 0))
             {
-                draw_line_purple_list(p_box->X + landmap_8BC, p_box->Y + landmap_8C0,
-                  p_box->X + px, p_box->Y + py, 174);
+                draw_line_purple_list(p_box->X + world_px(landmap_8BC), p_box->Y + world_px(landmap_8C0),
+                  p_box->X + world_px(px), p_box->Y + world_px(py), 174);
             }
             landmap_8BC = px;
             landmap_8C0 = py;
@@ -273,8 +280,8 @@ TbBool draw_world_landmass_shape(struct ScreenBox *p_box)
             py = arr[k - tmc - 1];
             if ((landmap_8C4 != 0) && (px != 0))
             {
-                draw_line_purple_list(p_box->X + landmap_8C4, p_box->Y + landmap_8C8,
-                  p_box->X + px, p_box->Y + py, 174);
+                draw_line_purple_list(p_box->X + world_px(landmap_8C4), p_box->Y + world_px(landmap_8C8),
+                  p_box->X + world_px(px), p_box->Y + world_px(py), 174);
             }
             landmap_8C4 = px;
             landmap_8C8 = py;
@@ -317,15 +324,15 @@ TbBool draw_world_landmass_projector(struct ScreenBox *p_box)
                 tmn = tmc + 2;
                 if (tmn >= tmiter || tmn >= tmend)
                 {
-                    dword_1C48F8 = p_box->X + px;
-                    dword_1C48FC = p_box->Y + py;
-                    dword_1C4920 = p_box->X + word_1C488A[i];
-                    dword_1C4924 = p_box->Y + word_1C4896[i];
+                    dword_1C48F8 = p_box->X + world_px(px);
+                    dword_1C48FC = p_box->Y + world_px(py);
+                    dword_1C4920 = p_box->X + world_px(word_1C488A[i]);
+                    dword_1C4924 = p_box->Y + world_px(word_1C4896[i]);
                     draw_trig_purple_list(dword_1C48F8, dword_1C48FC,
                         dword_1C4920, dword_1C4924);
                 }
-                draw_line_purple_list(p_box->X + word_1C488A[i], p_box->Y + word_1C4896[i],
-                  p_box->X + px, p_box->Y + py, 174);
+                draw_line_purple_list(p_box->X + world_px(word_1C488A[i]), p_box->Y + world_px(word_1C4896[i]),
+                  p_box->X + world_px(px), p_box->Y + world_px(py), 174);
             }
             word_1C488A[i] = px;
             word_1C4896[i] = py;
@@ -337,15 +344,15 @@ TbBool draw_world_landmass_projector(struct ScreenBox *p_box)
                 tmn = tmc + 2;
                 if (tmn >= tmiter || tmn >= tmend)
                 {
-                    dword_1C48F8 = p_box->X + px;
-                    dword_1C48FC = p_box->Y + py;
-                    dword_1C4920 = p_box->X + word_1C48A2[i];
-                    dword_1C4924 = p_box->Y + word_1C48AE[i];
+                    dword_1C48F8 = p_box->X + world_px(px);
+                    dword_1C48FC = p_box->Y + world_px(py);
+                    dword_1C4920 = p_box->X + world_px(word_1C48A2[i]);
+                    dword_1C4924 = p_box->Y + world_px(word_1C48AE[i]);
                     draw_trig_purple_list(dword_1C48F8, dword_1C48FC,
                         dword_1C4920, dword_1C4924);
                 }
-                draw_line_purple_list(p_box->X + word_1C48A2[i], p_box->Y + word_1C48AE[i],
-                  p_box->X + px, p_box->Y + py, 174);
+                draw_line_purple_list(p_box->X + world_px(word_1C48A2[i]), p_box->Y + world_px(word_1C48AE[i]),
+                  p_box->X + world_px(px), p_box->Y + world_px(py), 174);
             }
             word_1C48A2[i] = px;
             word_1C48AE[i] = py;
@@ -360,13 +367,13 @@ TbBool draw_world_landmass_projector(struct ScreenBox *p_box)
             py = arr[tmc - 1];
             if (px != 0)
             {
-                draw_sprite_purple_list(p_box->X + px - 1, p_box->Y + py - 1,
+                draw_sprite_purple_list(p_box->X + world_px(px) - world_px(1), p_box->Y + world_px(py) - world_px(1),
                   &fe_mouseptr_sprites[12]);
             }
             px = arr[k - tmc + 0];
             py = arr[k - tmc + 1];
             if (px)
-                draw_sprite_purple_list(p_box->X + px - 1, p_box->Y + py - 1,
+                draw_sprite_purple_list(p_box->X + world_px(px) - world_px(1), p_box->Y + world_px(py) - world_px(1),
                   &fe_mouseptr_sprites[12]);
         }
     }
@@ -390,8 +397,8 @@ TbBool draw_world_country_borders(struct ScreenBox *p_box)
             px = landmap_2B4[i + 0];
             py = landmap_2B4[i + 1];
             if (px != 0)
-                draw_line_purple_list(p_box->X + landmap_8BC, p_box->Y + landmap_8C0,
-                    p_box->X + px, p_box->Y + py, 247);
+                draw_line_purple_list(p_box->X + world_px(landmap_8BC), p_box->Y + world_px(landmap_8C0),
+                    p_box->X + world_px(px), p_box->Y + world_px(py), 247);
             else
                 i += 2;
             landmap_8BC = landmap_2B4[i + 0];
@@ -399,18 +406,18 @@ TbBool draw_world_country_borders(struct ScreenBox *p_box)
         }
 
         lbDisplay.DrawFlags = Lb_SPRITE_TRANSPAR4;
-        draw_line_purple_list(p_box->X + 1, p_box->Y + 181,
-          p_box->X + 70, p_box->Y + 181, 247);
-        draw_line_purple_list(p_box->X + 109, p_box->Y + 181,
-          p_box->X + 247, p_box->Y + 181, 247);
-        draw_line_purple_list(p_box->X + 352, p_box->Y + 181,
-          p_box->X + 404, p_box->Y + 181, 247);
-        draw_line_purple_list(p_box->X + 410, p_box->Y + 181,
-          p_box->X + 436, p_box->Y + 181, 247);
-        draw_line_purple_list(p_box->X + 446, p_box->Y + 181,
-          p_box->X + 482, p_box->Y + 181, 247);
-        draw_line_purple_list(p_box->X + 490, p_box->Y + 181,
-            p_box->X + p_box->Width - 2, p_box->Y + 181, 247);
+        draw_line_purple_list(p_box->X + world_px(1), p_box->Y + world_px(181),
+          p_box->X + world_px(70), p_box->Y + world_px(181), 247);
+        draw_line_purple_list(p_box->X + world_px(109), p_box->Y + world_px(181),
+          p_box->X + world_px(247), p_box->Y + world_px(181), 247);
+        draw_line_purple_list(p_box->X + world_px(352), p_box->Y + world_px(181),
+          p_box->X + world_px(404), p_box->Y + world_px(181), 247);
+        draw_line_purple_list(p_box->X + world_px(410), p_box->Y + world_px(181),
+          p_box->X + world_px(436), p_box->Y + world_px(181), 247);
+        draw_line_purple_list(p_box->X + world_px(446), p_box->Y + world_px(181),
+          p_box->X + world_px(482), p_box->Y + world_px(181), 247);
+        draw_line_purple_list(p_box->X + world_px(490), p_box->Y + world_px(181),
+            p_box->X + p_box->Width - world_px(2), p_box->Y + world_px(181), 247);
 
         lbDisplay.DrawFlags = 0;
         if (byte_1C4888 == 3)
@@ -424,14 +431,14 @@ void draw_world_detached_city_square(struct ScreenBox *p_box, short city)
 {
     ScrCoord ct_x, ct_y;
 
-    ct_x = cities[city].X;
-    ct_y = cities[city].Y;
+    ct_x = world_px(cities[city].X);
+    ct_y = world_px(cities[city].Y);
 
     lbDisplay.DrawFlags = 0;
-    draw_line_purple_list(ct_x - 8, ct_y - 8, ct_x + 8, ct_y - 8, 174);
-    draw_line_purple_list(ct_x + 8, ct_y - 8, ct_x + 8, ct_y + 8, 174);
-    draw_line_purple_list(ct_x + 8, ct_y + 8, ct_x - 8, ct_y + 8, 174);
-    draw_line_purple_list(ct_x - 8, ct_y + 8, ct_x - 8, ct_y - 8, 174);
+    draw_line_purple_list(ct_x - world_px(8), ct_y - world_px(8), ct_x + world_px(8), ct_y - world_px(8), 174);
+    draw_line_purple_list(ct_x + world_px(8), ct_y - world_px(8), ct_x + world_px(8), ct_y + world_px(8), 174);
+    draw_line_purple_list(ct_x + world_px(8), ct_y + world_px(8), ct_x - world_px(8), ct_y + world_px(8), 174);
+    draw_line_purple_list(ct_x - world_px(8), ct_y + world_px(8), ct_x - world_px(8), ct_y - world_px(8), 174);
 }
 
 void draw_world_cities_names(struct ScreenBox *p_box)
@@ -450,8 +457,8 @@ void draw_world_cities_names(struct ScreenBox *p_box)
         ms_x = lbDisplay.GraphicsScreenHeight < 400 ? 2 * lbDisplay.MMouseX : lbDisplay.MMouseX;
         ms_y = lbDisplay.GraphicsScreenHeight < 400 ? 2 * lbDisplay.MMouseY : lbDisplay.MMouseY;
 
-        ct_x = cities[city].X;
-        ct_y = cities[city].Y;
+        ct_x = world_px(cities[city].X);
+        ct_y = world_px(cities[city].Y);
 
         text = city_full_name(city);
         strncpy(locstr, text, sizeof(locstr) - 1);
@@ -462,10 +469,10 @@ void draw_world_cities_names(struct ScreenBox *p_box)
         {
             short w, dim;
 
-            draw_sprite_purple_list(ct_x - 1, ct_y - 1, &fe_mouseptr_sprites[12]);
+            draw_sprite_purple_list(ct_x - world_px(1), ct_y - world_px(1), &fe_mouseptr_sprites[12]);
             if ((cities[city].Flags & CitF_Unkn20) != 0)
-                draw_sprite_purple_list(ct_x - 4, ct_y - 14, &fe_icons_sprites[169]);
-            w = 4 - (gameturn & 3);
+                draw_sprite_purple_list(ct_x - world_px(4), ct_y - world_px(14), &fe_icons_sprites[169]);
+            w = world_px(4 - (gameturn & 3));
             dim = 2 * w + 1;
             if ((cities[city].Flags & CitF_Unkn01) != 0)
             {
@@ -487,11 +494,11 @@ void draw_world_cities_names(struct ScreenBox *p_box)
         px = ms_x - ct_x - p_box->X - 1;
         py = ms_y - ct_y - p_box->Y - 1;
         if ((cities[city].Flags & (CitF_Unkn10|CitF_Unkn01)) || (byte_15511C == 2)
-           || (city == map_hl_city_id) || ((px >= 0) && (py >= 0) && (px <= 3) && (py <= 3)))
+           || (city == map_hl_city_id) || ((px >= 0) && (py >= 0) && (px <= world_px(3)) && (py <= world_px(3))))
         {
             const char *text;
 
-            if ((px > 3) || (py > 3))
+            if ((px > world_px(3)) || (py > world_px(3)))
             {
                 cities[city].Flags &= ~CitF_Unkn08;
             }
@@ -511,12 +518,12 @@ void draw_world_cities_names(struct ScreenBox *p_box)
             landmap_8BC = my_string_width(locstr);
             text = loctext_to_gtext(locstr);
 
-            if (ct_x + 5 + landmap_8BC < p_box->Width - 2) {
-                px = ct_x + 5;
-                py = ct_y - 3;
+            if (ct_x + world_px(5) + landmap_8BC < p_box->Width - world_px(2)) {
+                px = ct_x + world_px(5);
+                py = ct_y - world_px(3);
             } else {
-                px = ct_x - 3 - landmap_8BC;
-                py = ct_y - 3;
+                px = ct_x - world_px(3) - landmap_8BC;
+                py = ct_y - world_px(3);
             }
             draw_text_purple_list2(px, py, text, 0);
             lbDisplay.DrawFlags = 0;
@@ -581,7 +588,8 @@ void input_world_cities(struct ScreenBox *p_box)
         lbDisplay.LeftButton = 0;
         ms_x = lbDisplay.GraphicsScreenHeight < 400 ? 2 * lbDisplay.MMouseX : lbDisplay.MMouseX;
         ms_y = lbDisplay.GraphicsScreenHeight < 400 ? 2 * lbDisplay.MMouseY : lbDisplay.MMouseY;
-        city = find_closest_city(ms_x - p_box->X, ms_y - p_box->Y);
+        city = find_closest_city((ms_x - p_box->X) / menu_ui_scale(),
+          (ms_y - p_box->Y) / menu_ui_scale());
         if (map_hl_city_id != city) {
             select_world_city(city);
         }
@@ -723,8 +731,8 @@ ubyte show_world_landmap_box(struct ScreenBox *p_box)
         }
 
         lbDisplay.DrawFlags = Lb_SPRITE_TRANSPAR4;
-        draw_line_purple_list(0, word_1C6E0A, p_box->Width - 3, word_1C6E0A, 87);
-        draw_line_purple_list(word_1C6E08, 0, word_1C6E08, p_box->Height - 3, 87);
+        draw_line_purple_list(0, world_px(word_1C6E0A), p_box->Width - world_px(3), world_px(word_1C6E0A), 87);
+        draw_line_purple_list(world_px(word_1C6E08), 0, world_px(word_1C6E08), p_box->Height - world_px(3), 87);
 
         // Square around orbital station
         draw_world_detached_city_square(p_box, 29);
@@ -822,7 +830,7 @@ void init_world_screen_boxes(void)
 #ifdef EXPERIMENTAL_MENU_CENTER_H
     scr_h = global_apps_bar_box.Y;
 #else
-    scr_h = 432;
+    scr_h = global_apps_bar_box.Y;
 #endif
 
     init_screen_box(&world_landmap_box, 7u, 72u, 518u, 354, 6);

@@ -223,7 +223,7 @@ void reload_background(void)
     struct ScreenBufBkp bkp;
 
     proj_origin.X = lbDisplay.GraphicsScreenWidth / 2 - 1;
-    proj_origin.Y = ((480 * 143) >> 8) + 1;
+    proj_origin.Y = ((lbDisplay.GraphicsScreenHeight * 143) >> 8) + 1;
     if (screentype == SCRT_MAINMENU || screentype == SCRT_LOGIN || restore_savegame)
     {
         screen_switch_to_custom_buffer(&bkp, back_buffer,
@@ -357,20 +357,22 @@ void show_alert_box(void)
         short nlines, lnheight;
 
         lbFontPtr = small_med_font;
-        my_set_text_window(alert_box.X + 4, alert_box.Y + 4, alert_box.Width - 8, alert_box.Height - 8);
+        my_set_text_window(alert_box.X + menu_ui_mul(4), alert_box.Y + menu_ui_mul(4),
+          alert_box.Width - menu_ui_mul(8), alert_box.Height - menu_ui_mul(8));
         alert_textpos = -5;
         my_preprocess_text(alert_text);
         nlines = my_count_lines(alert_text);
-        lnheight = my_char_height('A') + 4;
-        alert_box.Y = alert_OK_button.Y - lnheight * nlines - 4;
-        alert_box.Height = alert_OK_button.Height + 8 + lnheight * nlines;
+        lnheight = my_char_height('A') + menu_ui_mul(4);
+        alert_box.Y = alert_OK_button.Y - lnheight * nlines - menu_ui_mul(4);
+        alert_box.Height = alert_OK_button.Height + menu_ui_mul(8) + lnheight * nlines;
     }
 
     drawn = alert_box.DrawFn(&alert_box);
     if (drawn == 3)
     {
         lbFontPtr = small_med_font;
-        my_set_text_window(alert_box.X + 4, alert_box.Y + 4, alert_box.Width - 8, alert_box.Height - 8);
+        my_set_text_window(alert_box.X + menu_ui_mul(4), alert_box.Y + menu_ui_mul(4),
+          alert_box.Width - menu_ui_mul(8), alert_box.Height - menu_ui_mul(8));
         lbDisplay.DrawFlags = Lb_TEXT_HALIGN_CENTER;
         flashy_draw_text(0, 0, alert_text, 3, 0, &alert_textpos, 0);
         lbDisplay.DrawFlags = 0;
@@ -390,11 +392,11 @@ void init_alert_screen_boxes(void)
     loading_INITIATING_box.Text = gui_strings[376];
 
     lbFontPtr = med_font;
-    loading_INITIATING_box.Height = my_char_height('A') + 8;
+    loading_INITIATING_box.Height = my_char_height('A') + menu_ui_mul(8);
     w = my_string_width(loading_INITIATING_box.Text);
-    loading_INITIATING_box.Width = w + 9;
-    loading_INITIATING_box.X = (scr_w - (w + 9)) / 2 - 1;
-    loading_INITIATING_box.Y = 219 - (loading_INITIATING_box.Height >> 1);
+    loading_INITIATING_box.Width = w + menu_ui_mul(9);
+    loading_INITIATING_box.X = (scr_w - loading_INITIATING_box.Width) / 2 - 1;
+    loading_INITIATING_box.Y = menu_ui_mul(219) - (loading_INITIATING_box.Height >> 1);
 
     init_screen_box(&alert_box, 219u, 189u, 200u, 100, 6);
     init_screen_button(&alert_OK_button, 10u, 269u,
@@ -638,13 +640,13 @@ void init_system_menu_boxes(void)
     unkn13_SYSTEM_button.DrawTextFn = show_title_box;
 
     val = 0;
-    y += unkn13_SYSTEM_button.Height + 9;
+    y += unkn13_SYSTEM_button.Height / menu_ui_scale() + 9;
     for (i = 0; i < SYSMNU_BUTTONS_COUNT; i++)
     {
         init_screen_button(&sysmnu_buttons[i], x, y,
           gui_strings[378 + val], 6, med2_font, 1, 0);
         sysmnu_buttons[i].Width = unkn13_SYSTEM_button.Width;
-        sysmnu_buttons[i].Height = 21;
+        sysmnu_buttons[i].Height = menu_ui_mul(21);
         sysmnu_buttons[i].CallBackFn = do_sysmnu_button;
         sysmnu_buttons[i].Flags |= GBxFlg_Unkn0010;
         sysmnu_buttons[i].Border = 3;
@@ -667,10 +669,10 @@ void sysmnu_button_enable(int btnno, int count)
     y = sysmnu_buttons[btnno].Y;
     for (i = btnno; i < btnno+count; i++) {
         sysmnu_buttons[i].Y = y;
-        y += 30;
+        y += menu_ui_mul(30);
     }
     for (i = btnno+count; i < SYSMNU_BUTTONS_COUNT; i++) {
-        sysmnu_buttons[i].Y += 30 * count;
+        sysmnu_buttons[i].Y += menu_ui_mul(30) * count;
     }
 }
 
@@ -678,7 +680,7 @@ void sysmnu_button_disable(int btnno, int count)
 {
     int i;
     for (i = btnno+count; i < SYSMNU_BUTTONS_COUNT; i++) {
-        sysmnu_buttons[i].Y -= 30 * count;
+        sysmnu_buttons[i].Y -= menu_ui_mul(30) * count;
     }
 }
 
@@ -808,24 +810,26 @@ static void global_date_box_draw(void)
     const char *text;
     short cx, cy;
 
-    cx = global_top_bar_box.X + 63;
+    cx = global_top_bar_box.X + menu_ui_mul(63);
     cy = global_top_bar_box.Y;
 
     lbDisplay.DrawFlags = Lb_SPRITE_TRANSPAR4;
-    draw_box_purple_list(cx + 0, cy + 0, 81, global_top_bar_box.Height, 56);
+    draw_box_purple_list(cx + 0, cy + 0, menu_ui_mul(81), global_top_bar_box.Height, 56);
     lbDisplay.DrawFlags = Lb_SPRITE_OUTLINE;
-    draw_box_purple_list(cx + 1, cy + 1, 79, global_top_bar_box.Height - 2, 247);
+    draw_box_purple_list(cx + menu_ui_mul(1), cy + menu_ui_mul(1), menu_ui_mul(79),
+      global_top_bar_box.Height - menu_ui_mul(2), 247);
     lbDisplay.DrawFlags = 0;
 
 
     text = main_gtext_current_date();
     lbFontPtr = small_med_font;
-    my_set_text_window(cx + 1, cy + 1, 79, global_top_bar_box.Height - 2);
-    draw_text_purple_list2(3, 3, text, 0);
+    my_set_text_window(cx + menu_ui_mul(1), cy + menu_ui_mul(1), menu_ui_mul(79),
+      global_top_bar_box.Height - menu_ui_mul(2));
+    draw_text_purple_list2(menu_ui_mul(3), menu_ui_mul(3), text, 0);
 
     text = main_gtext_current_calendar();
     lbFontPtr = small_font;
-    draw_text_purple_list2(66, 5, text, 0);
+    draw_text_purple_list2(menu_ui_mul(66), menu_ui_mul(5), text, 0);
 
 }
 
@@ -869,23 +873,25 @@ static void global_time_box_draw(void)
     const char *text;
     short cx, cy;
 
-    cx = global_top_bar_box.X + 4;
+    cx = global_top_bar_box.X + menu_ui_mul(4);
     cy = global_top_bar_box.Y;
 
     lbDisplay.DrawFlags = Lb_SPRITE_TRANSPAR4;
-    draw_box_purple_list(cx + 0, cy + 0, 59, global_top_bar_box.Height, 56);
+    draw_box_purple_list(cx + 0, cy + 0, menu_ui_mul(59), global_top_bar_box.Height, 56);
     lbDisplay.DrawFlags = Lb_SPRITE_OUTLINE;
-    draw_box_purple_list(cx + 1, cy + 1, 57, global_top_bar_box.Height - 2, 247);
+    draw_box_purple_list(cx + menu_ui_mul(1), cy + menu_ui_mul(1), menu_ui_mul(57),
+      global_top_bar_box.Height - menu_ui_mul(2), 247);
     lbDisplay.DrawFlags = 0;
 
     text = main_gtext_current_time();
     lbFontPtr = small_med_font;
-    my_set_text_window(cx + 1, cy + 1, 57, global_top_bar_box.Height - 2);
-    draw_text_purple_list2(3, 3, text, 0);
+    my_set_text_window(cx + menu_ui_mul(1), cy + menu_ui_mul(1), menu_ui_mul(57),
+      global_top_bar_box.Height - menu_ui_mul(2));
+    draw_text_purple_list2(menu_ui_mul(3), menu_ui_mul(3), text, 0);
 
     text = main_gtext_current_part_of_day();
     lbFontPtr = small_font;
-    draw_text_purple_list2(43, 5, text, 0);
+    draw_text_purple_list2(menu_ui_mul(43), menu_ui_mul(5), text, 0);
 }
 
 static void global_credits_box_draw(void)
@@ -898,15 +904,17 @@ static void global_credits_box_draw(void)
     short tx;
     short cx, cy;
 
-    cx = global_top_bar_box.X + 511;
+    cx = global_top_bar_box.X + menu_ui_mul(511);
     cy = global_top_bar_box.Y;
 
     lbDisplay.DrawFlags = Lb_SPRITE_TRANSPAR4;
-    draw_box_purple_list(cx + 0, cy + 0, 121, global_top_bar_box.Height, 56);
+    draw_box_purple_list(cx + 0, cy + 0, menu_ui_mul(121), global_top_bar_box.Height, 56);
     lbDisplay.DrawFlags = Lb_SPRITE_OUTLINE;
-    draw_box_purple_list(cx + 1, cy + 1, 119, global_top_bar_box.Height - 2, 247);
+    draw_box_purple_list(cx + menu_ui_mul(1), cy + menu_ui_mul(1), menu_ui_mul(119),
+      global_top_bar_box.Height - menu_ui_mul(2), 247);
     lbDisplay.DrawFlags = 0;
-    my_set_text_window(cx + 1, cy + 1, 119, global_top_bar_box.Height - 2);
+    my_set_text_window(cx + menu_ui_mul(1), cy + menu_ui_mul(1), menu_ui_mul(119),
+      global_top_bar_box.Height - menu_ui_mul(2));
 
     // Divide locstr into two parts: store credits in first, leading zeros in second
     sprintf(locstr, "%ld", ingame.Credits);
@@ -922,19 +930,19 @@ static void global_credits_box_draw(void)
     // Draw leading zeros
     text = loctext_to_gtext(lzstr);
     lbFontPtr = small_med_font;
-    tx = 3;
+    tx = menu_ui_mul(3);
     lbDisplay.DrawFlags = Lb_SPRITE_TRANSPAR4;
-    draw_text_purple_list2(tx, 3, text, 0);
+    draw_text_purple_list2(tx, menu_ui_mul(3), text, 0);
 
     // Now the actual credits amount
-    tx += LbTextStringWidth(text);
+    tx += my_string_width(text);
     text = loctext_to_gtext(locstr);
     lbDisplay.DrawFlags = 0;
-    draw_text_purple_list2(tx, 3, text, 0);
+    draw_text_purple_list2(tx, menu_ui_mul(3), text, 0);
 
     text = misc_text[1];
     lbFontPtr = small_font;
-    draw_text_purple_list2(111, 5, text, 0);
+    draw_text_purple_list2(menu_ui_mul(111), menu_ui_mul(5), text, 0);
 }
 
 static void global_citydrop_box_draw(void)
@@ -944,17 +952,19 @@ static void global_citydrop_box_draw(void)
     char locstr[50];
     short cx, cy;
 
-    cx = global_top_bar_box.X + 148;
+    cx = global_top_bar_box.X + menu_ui_mul(148);
     cy = global_top_bar_box.Y;
 
     lbDisplay.DrawFlags = Lb_SPRITE_TRANSPAR4;
-    draw_box_purple_list(cx + 0, cy + 0, 200, global_top_bar_box.Height, 56);
+    draw_box_purple_list(cx + 0, cy + 0, menu_ui_mul(200), global_top_bar_box.Height, 56);
     lbDisplay.DrawFlags = Lb_SPRITE_OUTLINE;
-    draw_box_purple_list(cx + 1, cy + 1, 198, global_top_bar_box.Height - 2, 247);
+    draw_box_purple_list(cx + menu_ui_mul(1), cy + menu_ui_mul(1), menu_ui_mul(198),
+      global_top_bar_box.Height - menu_ui_mul(2), 247);
     lbDisplay.DrawFlags = 0;
 
     lbFontPtr = small_med_font;
-    my_set_text_window(cx + 1, cy + 1, 198, global_top_bar_box.Height - 2);
+    my_set_text_window(cx + menu_ui_mul(1), cy + menu_ui_mul(1), menu_ui_mul(198),
+      global_top_bar_box.Height - menu_ui_mul(2));
 
     if (login_control[0].City == -1) {
         subtext = "";
@@ -964,7 +974,7 @@ static void global_citydrop_box_draw(void)
     }
     sprintf(locstr, "%s: %s", gui_strings[446], subtext);
     text = loctext_to_gtext(locstr);
-    draw_text_purple_list2(3, 3, text, 0);
+    draw_text_purple_list2(menu_ui_mul(3), menu_ui_mul(3), text, 0);
 }
 
 static void global_techlevel_box_draw(void)
@@ -973,21 +983,23 @@ static void global_techlevel_box_draw(void)
     char locstr[48];
     short cx, cy;
 
-    cx = global_top_bar_box.X + 352;
+    cx = global_top_bar_box.X + menu_ui_mul(352);
     cy = global_top_bar_box.Y;
 
     lbDisplay.DrawFlags = Lb_SPRITE_TRANSPAR4;
-    draw_box_purple_list(cx + 0, cy + 0, 156, global_top_bar_box.Height, 56);
+    draw_box_purple_list(cx + 0, cy + 0, menu_ui_mul(156), global_top_bar_box.Height, 56);
     lbDisplay.DrawFlags = Lb_SPRITE_OUTLINE;
-    draw_box_purple_list(cx + 1, cy + 1, 154, global_top_bar_box.Height - 2, 247);
+    draw_box_purple_list(cx + menu_ui_mul(1), cy + menu_ui_mul(1), menu_ui_mul(154),
+      global_top_bar_box.Height - menu_ui_mul(2), 247);
     lbDisplay.DrawFlags = 0;
 
     lbFontPtr = small_med_font;
-    my_set_text_window(cx + 1, cy + 1, 154, global_top_bar_box.Height - 2);
+    my_set_text_window(cx + menu_ui_mul(1), cy + menu_ui_mul(1), menu_ui_mul(154),
+      global_top_bar_box.Height - menu_ui_mul(2));
 
     sprintf(locstr, "%s: %d", gui_strings[447], login_control[0].TechLevel);
     text = loctext_to_gtext(locstr);
-    draw_text_purple_list2(3, 3, text, 0);
+    draw_text_purple_list2(menu_ui_mul(3), menu_ui_mul(3), text, 0);
 }
 
 void show_purple_status_top_bar(void)
@@ -1039,11 +1051,18 @@ TbBool is_purple_alert_on_top(void)
 void init_global_boxes(void)
 {
     short scr_w, start_x;
+    int s;
+
+    s = menu_ui_scale();
+    global_top_bar_box.Width = 632 * s;
+    global_top_bar_box.Height = 15 * s;
+    global_top_bar_box.Y = 4 * s;
+    global_apps_bar_box.Width = 634 * s;
+    global_apps_bar_box.Height = 48 * s;
 
     scr_w = lbDisplay.GraphicsWindowWidth;
     start_x = (scr_w - global_top_bar_box.Width) / 2;
     global_top_bar_box.X = start_x;
-    global_top_bar_box.Y = 4;
 
     init_global_app_bar_box();
 }

@@ -33,6 +33,7 @@
 #include "specblit.h"
 #include "cybmod.h"
 #include "display.h"
+#include "feappbar.h"
 #include "embedanim.h"
 #include "feequip.h"
 #include "femain.h"
@@ -1063,8 +1064,9 @@ ubyte draw_blokey_body_mods_names(struct ScreenBox *p_box)
     short hline;
     ubyte ordpart;
 
-    cx = p_box->X + 4;
-    cy = p_box->Y + 20;
+    my_set_text_window(0, 0, lbDisplay.GraphicsScreenWidth, lbDisplay.GraphicsScreenHeight);
+    cx = p_box->X + menu_ui_mul(4);
+    cy = p_box->Y + menu_ui_mul(20);
     hline = my_char_height('A');
 
     for (ordpart = 0; ordpart < 5; ordpart++)
@@ -1077,16 +1079,16 @@ ubyte draw_blokey_body_mods_names(struct ScreenBox *p_box)
         if (mver == 0)
         {
             if (ordpart == 3)
-                cy += 2 * hline + 70;
+                cy += 2 * hline + menu_ui_mul(70);
             else
-                cy += 2 * hline + 37;
+                cy += 2 * hline + menu_ui_mul(37);
             continue;
         }
 
         text = gui_strings[70 + ordpart];
         lbDisplay.DrawColour = 247;
         draw_text_purple_list2(cx, cy, text, 0);
-        cy += hline + 3;
+        cy += hline + menu_ui_mul(3);
 
         text = fe_gtext_cybmod_level(cryo_ordpart_to_mod_type(ordpart, mver));
         draw_text_purple_list2(cx, cy, text, 0);
@@ -1094,14 +1096,14 @@ ubyte draw_blokey_body_mods_names(struct ScreenBox *p_box)
         if (ordpart == 3)
         {
             lbDisplay.DrawFlags = Lb_SPRITE_OUTLINE;
-            draw_box_purple_list(cx, cy + hline + 3, 40, 40, lbDisplay.DrawColour);
-            draw_sprite_purple_list(cx + 1, cy + hline + 4, &fe_icons_sprites[163 + mver]);
+            draw_box_purple_list(cx, cy + hline + menu_ui_mul(3), menu_ui_mul(40), menu_ui_mul(40), lbDisplay.DrawColour);
+            draw_sprite_purple_list(cx + menu_ui_mul(1), cy + hline + menu_ui_mul(4), &fe_icons_sprites[163 + mver]);
             lbDisplay.DrawFlags = 0;
-            cy += hline + 67;
+            cy += hline + menu_ui_mul(67);
         }
         else
         {
-            cy += hline + 34;
+            cy += hline + menu_ui_mul(34);
         }
     }
     return 0;
@@ -1219,28 +1221,30 @@ ubyte show_cryo_agent_list(struct ScreenTextBox *p_box)
         draw_box_purple_list(text_window_x1, text_window_y1,
         text_window_x2 - text_window_x1 + 1, text_window_y2 - text_window_y1 + 1, 56);
         lbDisplay.DrawFlags = 0;
-        my_set_text_window(p_box->X + 4, p_box->Y + 4, p_box->Width - 8, p_box->Height - 8);
+        my_set_text_window(p_box->X + menu_ui_mul(4), p_box->Y + menu_ui_mul(4),
+          p_box->Width - menu_ui_mul(8), p_box->Height - menu_ui_mul(8));
         lbFontPtr = med_font;
         tx_width = my_string_width(gui_strings[430]);
-        draw_text_purple_list2(((p_box->Width - tx_width) >> 1) - 3, 2, gui_strings[430], 0);
+        draw_text_purple_list2(((p_box->Width - tx_width) >> 1) - menu_ui_mul(3),
+          menu_ui_mul(2), gui_strings[430], 0);
         p_box->Flags |= 0x8000;
         copy_box_purple_list(p_box->X + 4, p_box->Y - 3, p_box->Width - 20, p_box->Height + 6);
     }
-    my_set_text_window(p_box->X + 4, p_box->ScrollWindowOffset + p_box->Y + 4,
-      p_box->Width - 20, p_box->ScrollWindowHeight + 23);
+    my_set_text_window(p_box->X + menu_ui_mul(4), p_box->ScrollWindowOffset + p_box->Y + menu_ui_mul(4),
+      p_box->Width - menu_ui_mul(20), p_box->ScrollWindowHeight + menu_ui_mul(23));
 
-    pos_y = 3;
+    pos_y = menu_ui_mul(3);
     lbFontPtr = med_font;
     lbDisplay.DrawColour = 87;
-    ln_height = 25;
+    ln_height = menu_ui_mul(25);
 
     plagent1 = p_box->TextTopLine;
-    while (plagent1 < p_box->Lines && pos_y + 22 < p_box->ScrollWindowHeight + 23)
+    while (plagent1 < p_box->Lines && pos_y + menu_ui_mul(22) < p_box->ScrollWindowHeight + menu_ui_mul(23))
     {
       // Check for enabling/disabling a team member
-      lines_y1 = p_box->Y + pos_y + 31;
-      lines_y2 = p_box->Y + pos_y + 53;
-      if (plagent1 < 4 && mouse_down_over_box_coords(p_box->X + 7, lines_y1, p_box->X + 31, lines_y2))
+      lines_y1 = p_box->Y + pos_y + menu_ui_mul(31);
+      lines_y2 = p_box->Y + pos_y + menu_ui_mul(53);
+      if (plagent1 < 4 && mouse_down_over_box_coords(p_box->X + menu_ui_mul(7), lines_y1, p_box->X + menu_ui_mul(39), lines_y2))
       {
           if (lbDisplay.LeftButton)
           {
@@ -1268,8 +1272,8 @@ ubyte show_cryo_agent_list(struct ScreenTextBox *p_box)
       }
 
       // Check for replacing a team member with unused agent in cryo, or reordering team members
-      lines_y1 = text_window_y1 + pos_y - 1;
-      lines_y2 = text_window_y1 + pos_y + 23;
+      lines_y1 = text_window_y1 + pos_y - menu_ui_mul(1);
+      lines_y2 = text_window_y1 + pos_y + menu_ui_mul(23);
       if (mouse_down_over_box_coords(text_window_x1, lines_y1, text_window_x2, lines_y2))
       {
           if (lbDisplay.LeftButton)
@@ -1291,7 +1295,8 @@ ubyte show_cryo_agent_list(struct ScreenTextBox *p_box)
       }
 
       lbDisplay.DrawFlags = Lb_SPRITE_TRANSPAR4;
-      draw_box_purple_list(p_box->X + 7, pos_y + p_box->Y + 31, 0x18u, 0x16u, 56);
+      draw_box_purple_list(p_box->X + menu_ui_mul(7), pos_y + p_box->Y + menu_ui_mul(31),
+        menu_ui_mul(32), menu_ui_mul(0x16), 56);
 
       lbDisplay.DrawFlags = 0;
       if (((1 << plagent1) & players[local_player_no].MissionAgents) != 0)
@@ -1304,10 +1309,10 @@ ubyte show_cryo_agent_list(struct ScreenTextBox *p_box)
           const char *text;
 
           sprintf(locstr, "%d", plagent1 + 1);
-          tx_width = LbTextStringWidth(locstr);
-          shift_x = (24 - tx_width) >> 1;
+          tx_width = my_string_width(locstr);
+          shift_x = (menu_ui_mul(32) - tx_width) >> 1;
           text = loctext_to_gtext(locstr);
-          draw_text_purple_list2(4 + shift_x, pos_y + 6, text, 0);
+          draw_text_purple_list2(menu_ui_mul(4) + shift_x, pos_y + menu_ui_mul(6), text, 0);
       }
 
       lbDisplay.DrawFlags |= 0x8000;
@@ -1315,7 +1320,7 @@ ubyte show_cryo_agent_list(struct ScreenTextBox *p_box)
           const char *text;
 
           text = get_cryo_agent_name(plagent1);
-          draw_text_purple_list2(30, pos_y + 6, text, 0);
+          draw_text_purple_list2(menu_ui_mul(44), pos_y + menu_ui_mul(6), text, 0);
       }
       lbDisplay.DrawFlags = 0;
       pos_y += ln_height;
@@ -1374,8 +1379,8 @@ void draw_display_box_content_mod(struct ScreenTextBox *p_box)
     {
     case DiBoxCt_TEXT:
         lbFontPtr = small_font;
-        my_set_text_window(p_box->X + 4, p_box->ScrollWindowOffset + p_box->Y + 4,
-          p_box->Width - 20, p_box->ScrollWindowHeight + 23);
+        my_set_text_window(p_box->X + menu_ui_mul(4), p_box->ScrollWindowOffset + p_box->Y + menu_ui_mul(4),
+          p_box->Width - menu_ui_mul(20), p_box->ScrollWindowHeight + menu_ui_mul(23));
         flashy_draw_text(0, 0, p_box->Text, p_box->TextSpeed, p_box->TextTopLine,
           &p_box->TextFadePos, 0);
         break;
@@ -1392,8 +1397,8 @@ void draw_display_box_content_mod(struct ScreenTextBox *p_box)
 
 TbBool input_display_box_content_mod(struct ScreenTextBox *p_box)
 {
-    if (mouse_down_over_box_coords(p_box->X + 4, p_box->Y + 4,
-      p_box->X + p_box->Width - 4, p_box->Y + 4 + 140))
+    if (mouse_down_over_box_coords(p_box->X + menu_ui_mul(4), p_box->Y + menu_ui_mul(4),
+      p_box->X + p_box->Width - menu_ui_mul(4), p_box->Y + menu_ui_mul(4) + menu_ui_mul(140)))
     {
         if (lbDisplay.LeftButton)
         {
@@ -1408,17 +1413,33 @@ TbBool input_display_box_content_mod(struct ScreenTextBox *p_box)
 
 ubyte show_cryo_cybmod_list_box(struct ScreenTextBox *p_box)
 {
-    struct ScreenBoxBase power_box = {p_box->X + 8, p_box->Y + 152, 192, 17};
-    struct ScreenBoxBase resil_box = {p_box->X + 8, p_box->Y + 177, 192, 17};
-    struct ScreenBoxBase addit_box = {p_box->X + 8, p_box->Y + 200, 192, 19};
+    int s;
+    struct ScreenBoxBase power_box;
+    struct ScreenBoxBase resil_box;
+    struct ScreenBoxBase addit_box;
+
+    s = menu_ui_scale();
+    power_box.X = p_box->X + 8 * s;
+    power_box.Y = p_box->Y + 152 * s;
+    power_box.Width = 192 * s;
+    power_box.Height = 17 * s;
+    resil_box.X = p_box->X + 8 * s;
+    resil_box.Y = p_box->Y + 177 * s;
+    resil_box.Width = 192 * s;
+    resil_box.Height = 17 * s;
+    addit_box.X = p_box->X + 8 * s;
+    addit_box.Y = p_box->Y + 200 * s;
+    addit_box.Width = 192 * s;
+    addit_box.Height = 19 * s;
 
     if ((p_box->Flags & GBxFlg_BkgndDrawn) == 0)
     {
         lbDisplay.DrawFlags = Lb_SPRITE_TRANSPAR4;
         // Highlight behind both power_box and resil_box
-        draw_box_purple_list(p_box->X + 4, p_box->Y + 149, p_box->Width - 8, 48, 56);
+        draw_box_purple_list(p_box->X + 4 * s, p_box->Y + 149 * s, p_box->Width - 8 * s, 48 * s, 56);
         // Highlight in bottom part of additiional info box
-        draw_box_purple_list(addit_box.X - 4, addit_box.Y + 10, addit_box.Width + 8, addit_box.Height - 10 + 4, 56);
+        draw_box_purple_list(addit_box.X - 4 * s, addit_box.Y + 10 * s,
+          addit_box.Width + 8 * s, addit_box.Height - 10 * s + 4 * s, 56);
 
         draw_discrete_rects_bar_bk(&power_box, gui_strings[432], byte_155174);
         draw_discrete_rects_bar_bk(&resil_box, gui_strings[433], byte_155180);
@@ -1426,13 +1447,13 @@ ubyte show_cryo_cybmod_list_box(struct ScreenTextBox *p_box)
 
         lbDisplay.DrawFlags = 0;
         p_box->Flags |= GBxFlg_BkgndDrawn;
-        copy_box_purple_list(p_box->X + 4, p_box->Y + 4 + p_box->ScrollWindowOffset,
-          p_box->Width - 20, p_box->ScrollWindowHeight + 23);
+        copy_box_purple_list(p_box->X + 4 * s, p_box->Y + 4 * s + p_box->ScrollWindowOffset,
+          p_box->Width - 20 * s, p_box->ScrollWindowHeight + 23 * s);
 
-        copy_box_purple_list(p_box->X + 4, p_box->Y + 149, p_box->Width - 8, p_box->Height - 146);
+        copy_box_purple_list(p_box->X + 4 * s, p_box->Y + 149 * s, p_box->Width - 8 * s, p_box->Height - 146 * s);
 
-        my_set_text_window(p_box->X + 4, p_box->ScrollWindowOffset + p_box->Y + 4,
-          p_box->Width - 20, p_box->ScrollWindowHeight + 23);
+        my_set_text_window(p_box->X + 4 * s, p_box->ScrollWindowOffset + p_box->Y + 4 * s,
+          p_box->Width - 20 * s, p_box->ScrollWindowHeight + 23 * s);
         lbFontPtr = small_med_font;
     }
 
@@ -1447,18 +1468,18 @@ ubyte show_cryo_cybmod_list_box(struct ScreenTextBox *p_box)
         draw_box_purple_list(text_window_x1, text_window_y1,
           text_window_x2 - text_window_x1 + 1, text_window_y2 - text_window_y1 + 1, 56);
 
-        cy = 3;
+        cy = 3 * s;
         text_h = my_char_height('A');
         for (mtype = p_box->TextTopLine + 1; mtype < MOD_TYPES_COUNT; mtype++)
         {
-            if (text_h + cy >= p_box->ScrollWindowHeight + 23)
+            if (text_h + cy >= p_box->ScrollWindowHeight + 23 * s)
                 return 0;
             if (cybmod_available_for_purchase(mtype))
             {
                   const char *text;
 
-                  if (mouse_down_over_box_coords(text_window_x1, cy + text_window_y1 - 1,
-                    text_window_x2, cy + text_window_y1 + 1 + text_h))
+                  if (mouse_down_over_box_coords(text_window_x1, cy + text_window_y1 - s,
+                    text_window_x2, cy + text_window_y1 + s + text_h))
                   {
                       if (lbDisplay.LeftButton) {
                           lbDisplay.LeftButton = 0;
@@ -1475,12 +1496,12 @@ ubyte show_cryo_cybmod_list_box(struct ScreenTextBox *p_box)
 
                   text = fe_gtext_cybmod_group_type_name(mtype);
                   lbDisplay.DrawFlags |= 0x8000;
-                  draw_text_purple_list2(3, cy + 1, text, 0);
+                  draw_text_purple_list2(3 * s, cy + s, text, 0);
                   lbDisplay.DrawFlags &= ~(0x8000|Lb_TEXT_HALIGN_RIGHT);
 
                   text = fe_gtext_cybmod_level(mtype);
                   lbDisplay.DrawFlags |= Lb_TEXT_HALIGN_RIGHT;
-                  draw_text_purple_list2(-1, cy + 1, text, 0);
+                  draw_text_purple_list2(-s, cy + s, text, 0);
                   lbDisplay.DrawFlags = 0;
 
                   cy += text_h + p_box->LineSpacing;
@@ -1499,7 +1520,7 @@ ubyte show_cryo_cybmod_list_box(struct ScreenTextBox *p_box)
         lbDisplay.DrawFlags = 0;
 
         // Add control hotspot for the view / description switch
-        draw_hotspot_purple_list(p_box->X + p_box->Width / 2, p_box->Y + 104);
+        draw_hotspot_purple_list(p_box->X + p_box->Width / 2, p_box->Y + 104 * s);
         draw_display_box_content_mod(p_box);
         input_display_box_content_mod(p_box);
 
@@ -1789,16 +1810,16 @@ void init_cryo_screen_boxes(void)
 #ifdef EXPERIMENTAL_MENU_CENTER_H
     scr_h = global_apps_bar_box.Y;
 #else
-    scr_h = 432;
+    scr_h = global_apps_bar_box.Y;
 #endif
 
     init_screen_text_box(&cryo_agent_list_box, 7u, 122u, 196u, 303, 6,
         small_med_font, 1);
-    cryo_agent_list_box.LineHeight = 25;
+    cryo_agent_list_box.LineHeight = menu_ui_mul(25);
     cryo_agent_list_box.DrawTextFn = show_cryo_agent_list;
-    cryo_agent_list_box.ScrollWindowOffset += 27;
+    cryo_agent_list_box.ScrollWindowOffset += menu_ui_mul(27);
     cryo_agent_list_box.Flags |= (GBxFlg_RadioBtn|GBxFlg_IsMouseOver);
-    cryo_agent_list_box.ScrollWindowHeight -= 27;
+    cryo_agent_list_box.ScrollWindowHeight -= menu_ui_mul(27);
 
     init_screen_box(&cryo_blokey_box, 212u, 122u, 203u, 303, 6);
     cryo_blokey_box.SpecialDrawFn = show_cryo_blokey;
@@ -1807,7 +1828,7 @@ void init_cryo_screen_boxes(void)
       6, small_med_font, 1);
     cryo_cybmod_list_box.DrawTextFn = show_cryo_cybmod_list_box;
     cryo_cybmod_list_box.Flags |= (GBxFlg_RadioBtn|GBxFlg_IsMouseOver);
-    cryo_cybmod_list_box.ScrollWindowHeight = 117;
+    cryo_cybmod_list_box.ScrollWindowHeight = menu_ui_mul(117);
     // Re-use equip_name_box above cryo_cybmod_list_box
     // Re-use agests selection with equip_all_agents_button, agent name label, and sprites representing agents
 

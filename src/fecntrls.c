@@ -30,6 +30,7 @@
 #include "guiboxes.h"
 #include "guitext.h"
 #include "display.h"
+#include "feappbar.h"
 #include "game_data.h"
 #include "game_save.h"
 #include "game_speed.h"
@@ -106,40 +107,41 @@ ubyte show_controls_joystick_box(struct ScreenBox *p_box)
     int i;
 
     lbFontPtr = small_med_font;
-    my_set_text_window(p_box->X + 4, p_box->Y + 4, p_box->Width - 8, p_box->Height - 8);
+    my_set_text_window(p_box->X + menu_ui_mul(4), p_box->Y + menu_ui_mul(4),
+      p_box->Width - menu_ui_mul(8), p_box->Height - menu_ui_mul(8));
     ln_height = my_char_height('A');
-    wpos_x = 6;
+    wpos_x = menu_ui_mul(6);
 
     if ((p_box->Flags & GBxFlg_BkgndDrawn) == 0)
     {
         lbFontPtr = med_font;
         lbDisplay.DrawFlags |= Lb_TEXT_HALIGN_CENTER;
         text = gui_strings[GSTR_JOYSTICK_TYPE];
-        draw_text_purple_list2(0, 110, text, 0);
+        draw_text_purple_list2(0, menu_ui_mul(110), text, 0);
         lbDisplay.DrawFlags &= ~Lb_TEXT_HALIGN_CENTER;
 
         lbFontPtr = small_med_font;
-        wpos_y = 10;
+        wpos_y = menu_ui_mul(10);
         text = gui_strings[GSTR_PLAYERS];
         draw_text_purple_list2(wpos_x, wpos_y, text, 0);
-        wpos_y += ln_height + 8;
+        wpos_y += ln_height + menu_ui_mul(8);
 
         for (i = 0; i < 4; i++)
         {
             sprintf(locstr, "%s %d", gui_strings[GSTR_PLAYER], i + 1);
             text = loctext_to_gtext(locstr);
             draw_text_purple_list2(wpos_x, wpos_y, text, 0);
-            wpos_y += ln_height + 4;
+            wpos_y += ln_height + menu_ui_mul(4);
         }
 
-        copy_box_purple_list(p_box->X + 4, p_box->Y + 4,
-          p_box->Width - 8, p_box->Height - 8);
+        copy_box_purple_list(p_box->X + menu_ui_mul(4), p_box->Y + menu_ui_mul(4),
+          p_box->Width - menu_ui_mul(8), p_box->Height - menu_ui_mul(8));
         p_box->Flags |= GBxFlg_BkgndDrawn;
 
         lbFontPtr = small_med_font;
         ln_height = my_char_height('A');
     }
-    wpos_y = 126;
+    wpos_y = menu_ui_mul(126);
     tx_width = text_window_x2 - text_window_x1;
 
     lbDisplay.DrawFlags |= 0x8000;
@@ -200,14 +202,14 @@ ubyte show_controls_joystick_box(struct ScreenBox *p_box)
 #endif
     p_locplayer = &players[local_player_no];
 
-    wpos_x = 140;
-    wpos_y = 10;
+    wpos_x = menu_ui_mul(140);
+    wpos_y = menu_ui_mul(10);
 
     sprintf(locstr, "%d", p_locplayer->DoubleMode + 1);
     lbDisplay.DrawFlags |= 0x8000;
     text = loctext_to_gtext(locstr);
     draw_text_purple_list2(wpos_x, wpos_y, text, 0);
-    tx_width = LbTextStringWidth(locstr);
+    tx_width = my_string_width(locstr);
     lbDisplay.DrawFlags &= ~0x8000;
 
     active_rect.X = text_window_x1 + wpos_x;
@@ -237,8 +239,8 @@ ubyte show_controls_joystick_box(struct ScreenBox *p_box)
         }
     }
 
-    wpos_x = 100;
-    wpos_y = ln_height + 18;
+    wpos_x = menu_ui_mul(100);
+    wpos_y = ln_height + menu_ui_mul(18);
     lbDisplay.DrawFlags |= 0x8000;
 
     active_rect.Height = ln_height;
@@ -269,7 +271,7 @@ ubyte show_controls_joystick_box(struct ScreenBox *p_box)
             text = loctext_to_gtext(locstr);
             draw_text_purple_list2(wpos_x, wpos_y, text, 0);
         }
-        tx_width = LbTextStringWidth(locstr);
+        tx_width = my_string_width(locstr);
 
         active_rect.X = text_window_x1 + wpos_x;
         active_rect.Y = text_window_y1 + wpos_y;
@@ -288,7 +290,7 @@ ubyte show_controls_joystick_box(struct ScreenBox *p_box)
                 p_locplayer->UserInput[dmuser].ControlMode = ctlmode;
             }
         }
-        wpos_y += ln_height + 4;
+        wpos_y += ln_height + menu_ui_mul(4);
     }
     lbDisplay.DrawFlags &= ~0x8000;
 
@@ -365,14 +367,14 @@ ubyte menu_controls_inputs(struct ScreenTextBox *p_box, short *p_tx_kbd_width, s
     if (lbDisplay.LeftButton || joy.Buttons[0])
     {
         wpos_x = sheet_columns_x[1];
-        wpos_y = p_box->ScrollWindowOffset + 1;
+        wpos_y = p_box->ScrollWindowOffset + menu_ui_mul(1);
         for (i = p_box->TextTopLine; i < i_limit; i++)
         {
             short col_width;
             GameKey gkey;
 
             gkey = i + 1;
-            col_width = max(p_tx_kbd_width[gkey], GAMEKEY_ACTIVE_WIDTH_MIN);
+            col_width = max(p_tx_kbd_width[gkey], menu_ui_mul(GAMEKEY_ACTIVE_WIDTH_MIN));
             if (mouse_down_over_box_coords(text_window_x1 + wpos_x, text_window_y1 + wpos_y,
               text_window_x1 + col_width + wpos_x, text_window_y1 + wpos_y + ln_height))
             {
@@ -393,14 +395,14 @@ ubyte menu_controls_inputs(struct ScreenTextBox *p_box, short *p_tx_kbd_width, s
     if (lbDisplay.LeftButton || joy.Buttons[0])
     {
         wpos_x = sheet_columns_x[2];
-        wpos_y = p_box->ScrollWindowOffset + 1;
+        wpos_y = p_box->ScrollWindowOffset + menu_ui_mul(1);
         for (i = p_box->TextTopLine; i < i_limit; i++)
         {
             short col_width;
             GameKey gkey;
 
             gkey = i + 1;
-            col_width = max(p_tx_joy_width[gkey], GAMEKEY_ACTIVE_WIDTH_MIN);
+            col_width = max(p_tx_joy_width[gkey], menu_ui_mul(GAMEKEY_ACTIVE_WIDTH_MIN));
             if (mouse_down_over_box_coords(text_window_x1 + wpos_x, text_window_y1 + wpos_y,
               text_window_x1 + wpos_x + col_width, text_window_y1 + wpos_y + ln_height))
             {
@@ -609,18 +611,19 @@ ubyte show_menu_controls_list_box(struct ScreenTextBox *p_box)
     if (i_limit > GKey_KEYS_COUNT - 1)
         i_limit = GKey_KEYS_COUNT - 1;
 
-    my_set_text_window(p_box->X + 4, p_box->Y + 4, p_box->Width - 8, p_box->Height - 8);
+    my_set_text_window(p_box->X + menu_ui_mul(4), p_box->Y + menu_ui_mul(4),
+      p_box->Width - menu_ui_mul(8), p_box->Height - menu_ui_mul(8));
     if ((p_box->Flags & GBxFlg_BkgndDrawn) == 0) // never set anyway
     {
         const char *text;
 
         lbFontPtr = med_font;
         text = gui_strings[GSTR_CONTROLS];
-        draw_text_purple_list2(sheet_columns_x[0], 4, text, 0);
+        draw_text_purple_list2(sheet_columns_x[0], menu_ui_mul(4), text, 0);
         text = gui_strings[GSTR_KEYS];
-        draw_text_purple_list2(sheet_columns_x[1], 4, text, 0);
+        draw_text_purple_list2(sheet_columns_x[1], menu_ui_mul(4), text, 0);
         text = gui_strings[GSTR_JOYSTICK2];
-        draw_text_purple_list2(sheet_columns_x[2], 4, text, 0);
+        draw_text_purple_list2(sheet_columns_x[2], menu_ui_mul(4), text, 0);
 
         lbDisplay.DrawFlags = 0;
     }
@@ -629,7 +632,7 @@ ubyte show_menu_controls_list_box(struct ScreenTextBox *p_box)
 
     // Names column
     wpos_x = sheet_columns_x[0];
-    wpos_y = p_box->ScrollWindowOffset + 1;
+    wpos_y = p_box->ScrollWindowOffset + menu_ui_mul(1);
     for (i = p_box->TextTopLine; i < i_limit; i++)
     {
         const char *text;
@@ -643,7 +646,7 @@ ubyte show_menu_controls_list_box(struct ScreenTextBox *p_box)
 
     // Keyboard keys column
     wpos_x = sheet_columns_x[1];
-    wpos_y = p_box->ScrollWindowOffset + 1;
+    wpos_y = p_box->ScrollWindowOffset + menu_ui_mul(1);
     for (i = p_box->TextTopLine; i < i_limit; i++)
     {
         const char *text;
@@ -682,7 +685,7 @@ ubyte show_menu_controls_list_box(struct ScreenTextBox *p_box)
 
     // Joystick keys column
     wpos_x = sheet_columns_x[2];
-    wpos_y = p_box->ScrollWindowOffset + 1;
+    wpos_y = p_box->ScrollWindowOffset + menu_ui_mul(1);
     for (i = p_box->TextTopLine; i < i_limit; i++)
     {
         const char *text;
@@ -828,16 +831,16 @@ void init_controls_screen_boxes(void)
 #ifdef EXPERIMENTAL_MENU_CENTER_H
     scr_h = global_apps_bar_box.Y;
 #else
-    scr_h = 432;
+    scr_h = global_apps_bar_box.Y;
 #endif
 
     init_screen_text_box(&controls_list_box, 213u, 72u, 420u, 354, 6, small_med_font, 1);
     controls_list_box.DrawTextFn = show_menu_controls_list_box;
-    controls_list_box.ScrollWindowHeight = 296;
+    controls_list_box.ScrollWindowHeight = menu_ui_mul(296);
     controls_list_box.Lines = GKey_KEYS_COUNT;
     controls_list_box.Flags |= (GBxFlg_RadioBtn | GBxFlg_IsMouseOver);
 
-    controls_list_box.ScrollWindowOffset += 27;
+    controls_list_box.ScrollWindowOffset += menu_ui_mul(27);
     init_screen_button(&controls_defaults_button, 219u, 405u,
       gui_strings[484], 6, med2_font, 1, 0);
     controls_defaults_button.CallBackFn = do_controls_defaults;
@@ -877,19 +880,19 @@ void init_controls_screen_boxes(void)
     start_x = unkn13_SYSTEM_button.X;
 
     controls_joystick_box.X = start_x;
-    controls_calibrate_button.X = controls_joystick_box.X + 50;
+    controls_calibrate_button.X = controls_joystick_box.X + menu_ui_mul(50);
 
-    part_w = controls_list_box.Width - 6 - SCROLL_BAR_WIDTH;
-    sheet_columns_x[0] = 3 + 1;
-    sheet_columns_x[1] = 3 + part_w - 2 * (part_w / 4);
-    sheet_columns_x[2] = 3 + part_w - (part_w / 4);
-    controls_defaults_button.X = controls_list_box.X + 6;
-    controls_defaults_button.Y = controls_list_box.Y + controls_list_box.Height - controls_defaults_button.Height - 5;
-    controls_save_button.X = controls_list_box.X + controls_list_box.Width - controls_save_button.Width - 6 - SCROLL_BAR_WIDTH;
-    controls_save_button.Y = controls_list_box.Y + controls_list_box.Height - controls_save_button.Height - 5;
+    part_w = controls_list_box.Width - menu_ui_mul(6) - menu_ui_mul(SCROLL_BAR_WIDTH);
+    sheet_columns_x[0] = menu_ui_mul(4);
+    sheet_columns_x[1] = menu_ui_mul(3) + part_w - 2 * (part_w / 4);
+    sheet_columns_x[2] = menu_ui_mul(3) + part_w - (part_w / 4);
+    controls_defaults_button.X = controls_list_box.X + menu_ui_mul(6);
+    controls_defaults_button.Y = controls_list_box.Y + controls_list_box.Height - controls_defaults_button.Height - menu_ui_mul(5);
+    controls_save_button.X = controls_list_box.X + controls_list_box.Width - controls_save_button.Width - menu_ui_mul(6) - menu_ui_mul(SCROLL_BAR_WIDTH);
+    controls_save_button.Y = controls_list_box.Y + controls_list_box.Height - controls_save_button.Height - menu_ui_mul(5);
 
     controls_joystick_box.Y = controls_list_box.Y + controls_list_box.Height - controls_joystick_box.Height;
-    controls_calibrate_button.Y = controls_joystick_box.Y + controls_joystick_box.Height - 21;
+    controls_calibrate_button.Y = controls_joystick_box.Y + controls_joystick_box.Height - menu_ui_mul(21);
 }
 
 void reset_controls_screen_boxes_flags(void)

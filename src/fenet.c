@@ -36,6 +36,7 @@
 #include "guiboxes.h"
 #include "guitext.h"
 #include "display.h"
+#include "feappbar.h"
 #include "femain.h"
 #include "feshared.h"
 #include "game_options.h"
@@ -785,7 +786,7 @@ void show_net_benefits_sub4(struct ScreenBox *box)
         }
         lbDisplay.DrawFlags &= ~Lb_SPRITE_TRANSPAR4;
     }
-    draw_sprite_purple_list(box2.X - 7, box2.Y, &fe_icons_sprites[109]);
+    draw_sprite_purple_list(box2.X - menu_ui_mul(7), box2.Y, &fe_icons_sprites[109]);
 }
 
 ubyte get_current_starting_cash_level(void)
@@ -925,7 +926,7 @@ void show_net_benefits_sub7(struct ScreenBox *box)
     }
     lbDisplay.DrawFlags |= Lb_TEXT_ONE_COLOR;
     lbDisplay.DrawColour = 87;
-    draw_sprite_purple_list(box2.X - 7, box2.Y, &fe_icons_sprites[109]);
+    draw_sprite_purple_list(box2.X - menu_ui_mul(7), box2.Y, &fe_icons_sprites[109]);
 }
 
 
@@ -933,12 +934,12 @@ ubyte show_net_benefits_box(struct ScreenBox *box)
 {
     ubyte drawn = 1;
 
-    my_set_text_window(box->X + 4, box->Y + 4, box->Width - 8, box->Height - 8);
+    my_set_text_window(box->X + menu_ui_mul(4), box->Y + menu_ui_mul(4), box->Width - menu_ui_mul(8), box->Height - menu_ui_mul(8));
     if ((box->Flags & GBxFlg_TextCopied) == 0)
     {
         lbFontPtr = med2_font;
-        draw_text_purple_list2(30, 1, gui_strings[401], 0);
-        draw_text_purple_list2(27, 32, gui_strings[402], 0);
+        draw_text_purple_list2(menu_ui_mul(30), menu_ui_mul(1), gui_strings[401], 0);
+        draw_text_purple_list2(menu_ui_mul(27), menu_ui_mul(32), gui_strings[402], 0);
         lbDisplay.DrawFlags = Lb_TEXT_ONE_COLOR;
         show_net_benefits_sub1(box->X + 8, box->Y + 16, byte_155174);
         show_net_benefits_sub1(box->X + 8, box->Y + 47, byte_155180);
@@ -1031,29 +1032,30 @@ ubyte show_net_grpaint(struct ScreenBox *p_box)
     if ((p_box->Flags & 0x1000) == 0)
     {
         lbDisplay.DrawFlags = 0x0010;
-        draw_box_purple_list(p_box->X + 263, p_box->Y + 4, 0xDu, 0x61u, 243);
+        draw_box_purple_list(p_box->X + menu_ui_mul(263), p_box->Y + menu_ui_mul(4), menu_ui_mul(0xD), menu_ui_mul(0x61), 243);
         lbDisplay.DrawFlags = 0;
         dy = 0;
         for (i = 0; i < 4; i++)
         {
-            draw_box_purple_list(p_box->X + 265, p_box->Y + dy + 6, 9, 21, byte_155170[i]);
-            dy += 24;
+            draw_box_purple_list(p_box->X + menu_ui_mul(265), p_box->Y + dy + menu_ui_mul(6), menu_ui_mul(9), menu_ui_mul(21), byte_155170[i]);
+            dy += menu_ui_mul(24);
         }
         draw_flic_purple_list(purple_unkn3_data_to_screen);
         if (login_control[0].State != LognCt_NetStarted)
             draw_flic_purple_list(purple_unkn1_data_to_screen);
 
-        copy_box_purple_list(p_box->X - 3, p_box->Y - 3,
-          p_box->Width + 6, p_box->Height + 6);
+        copy_box_purple_list(p_box->X - menu_ui_mul(3), p_box->Y - menu_ui_mul(3),
+          p_box->Width + menu_ui_mul(6), p_box->Height + menu_ui_mul(6));
         p_box->Flags |= 0x1000;
     }
 
     dy = 0;
-    ln_height = 24;
+    ln_height = menu_ui_mul(24);
     draw_flic_purple_list(purple_unkn4_data_to_screen);
     for (i = 0; i < 4; i++)
     {
-        if (mouse_down_over_box_coords(p_box->X + 265, p_box->Y + dy + 6, p_box->X + 274, p_box->Y + dy + ln_height + 6))
+        if (mouse_down_over_box_coords(p_box->X + menu_ui_mul(265), p_box->Y + dy + menu_ui_mul(6),
+          p_box->X + menu_ui_mul(274), p_box->Y + dy + ln_height + menu_ui_mul(6)))
         {
             if (lbDisplay.LeftButton)
             {
@@ -1115,7 +1117,7 @@ ubyte show_net_comms_box(struct ScreenBox *p_box)
         byte_1C4805 = 0;
         net_unkn1_text[0] = '\0';
     }
-    my_set_text_window(p_box->X + 4, p_box->Y + 4, p_box->Width - 8, p_box->Height - 8);
+    my_set_text_window(p_box->X + menu_ui_mul(4), p_box->Y + menu_ui_mul(4), p_box->Width - menu_ui_mul(8), p_box->Height - menu_ui_mul(8));
     if ((p_box->Flags & 0x1000) != 0)
     {
         lbFontPtr = small_med_font;
@@ -1127,10 +1129,10 @@ ubyte show_net_comms_box(struct ScreenBox *p_box)
         lbDisplay.DrawFlags = Lb_TEXT_HALIGN_CENTER;
         draw_text_purple_list2(0, 0, gui_strings[393], 0);
         lbDisplay.DrawFlags = Lb_SPRITE_TRANSPAR4;
-        draw_box_purple_list(p_box->X + 4, p_box->Y + 18, p_box->Width - 8, 61, 56);
+        draw_box_purple_list(p_box->X + menu_ui_mul(4), p_box->Y + menu_ui_mul(18), p_box->Width - menu_ui_mul(8), menu_ui_mul(61), 56);
         lbFontPtr = small_med_font;
         tx_height = my_char_height('A');
-        draw_box_purple_list(p_box->X + 4, p_box->Y + 87, p_box->Width - 8, tx_height + 6, 56);
+        draw_box_purple_list(p_box->X + menu_ui_mul(4), p_box->Y + menu_ui_mul(87), p_box->Width - menu_ui_mul(8), tx_height + menu_ui_mul(6), 56);
         lbDisplay.DrawFlags = 0;
         copy_box_purple_list(p_box->X - 3, p_box->Y -  3, p_box->Width + 6, p_box->Height + 6);
         p_box->Flags |= 0x1000;
@@ -1144,7 +1146,7 @@ ubyte show_net_comms_box(struct ScreenBox *p_box)
     }
 
     edit_flag = 1;
-    dx = 14;
+    dx = menu_ui_mul(14);
     for (i = 0; i < 5; i++)
     {
         if ((LbNetworkPlayerName(plyrname, net_player_chat_plyr[i]) == 1) &&
@@ -1159,8 +1161,8 @@ ubyte show_net_comms_box(struct ScreenBox *p_box)
             locstr[sizeof(locstr)-1] = '\0';
 #pragma GCC diagnostic pop
             text = loctext_to_gtext(locstr);
-            draw_text_purple_list2(2, dx + 5, text, 0);
-            dx += tx_height + 4;
+            draw_text_purple_list2(menu_ui_mul(2), dx + menu_ui_mul(5), text, 0);
+            dx += tx_height + menu_ui_mul(4);
         }
     }
 
@@ -1170,7 +1172,7 @@ ubyte show_net_comms_box(struct ScreenBox *p_box)
         net_schedule_player_chat_message_sync(net_unkn1_text);
         byte_1C4805 = 1;
     }
-    draw_text_purple_list2(2, 86, net_unkn1_text, 0);
+    draw_text_purple_list2(menu_ui_mul(2), menu_ui_mul(86), net_unkn1_text, 0);
 
     if ((gameturn & 1) != 0)
     {
@@ -1178,7 +1180,7 @@ ubyte show_net_comms_box(struct ScreenBox *p_box)
 
         p_spr = LbFontCharSprite(lbFontPtr, 45);
         tx_height = my_string_width(net_unkn1_text);
-        draw_sprite_purple_list(p_box->X + 6 + tx_height, p_box->Y + 92, p_spr);
+        draw_sprite_purple_list(p_box->X + menu_ui_mul(6) + tx_height, p_box->Y + menu_ui_mul(92), p_spr);
     }
     return 0;
 }
@@ -1272,7 +1274,7 @@ ubyte show_net_protocol_box(struct ScreenBox *p_box)
     short scr_x, scr_y;
     ubyte drawn;
 
-    my_set_text_window(p_box->X + 4, p_box->Y + 4, p_box->Width - 8, p_box->Height - 8);
+    my_set_text_window(p_box->X + menu_ui_mul(4), p_box->Y + menu_ui_mul(4), p_box->Width - menu_ui_mul(8), p_box->Height - menu_ui_mul(8));
 
     if (login_control[0].State == LognCt_NetStarted)
     {
@@ -1280,30 +1282,30 @@ ubyte show_net_protocol_box(struct ScreenBox *p_box)
         tx_height = my_char_height('A');
         lbDisplay.DrawColour = 87;
 
-        scr_y = 2;
+        scr_y = menu_ui_mul(2);
         text = gui_strings[506];
-        draw_text_purple_list2(4, scr_y, text, 0);
+        draw_text_purple_list2(menu_ui_mul(4), scr_y, text, 0);
 
-        scr_y += tx_height + 4;
+        scr_y += tx_height + menu_ui_mul(4);
         text = gui_strings[505];
-        draw_text_purple_list2(4, scr_y, text, 0);
+        draw_text_purple_list2(menu_ui_mul(4), scr_y, text, 0);
 
-        scr_y += tx_height + 4;
+        scr_y += tx_height + menu_ui_mul(4);
         text = gui_strings[515];
-        draw_text_purple_list2(4, scr_y, text, 0);
+        draw_text_purple_list2(menu_ui_mul(4), scr_y, text, 0);
 
-        scr_y += tx_height + 4;
+        scr_y += tx_height + menu_ui_mul(4);
         text = gui_strings[538];
-        draw_text_purple_list2(4, scr_y, text, 0);
+        draw_text_purple_list2(menu_ui_mul(4), scr_y, text, 0);
         lbDisplay.DrawFlags |= (0x8000 | 0x0040);
 
-        scr_y = 2;
+        scr_y = menu_ui_mul(2);
         if ((net_game_play_flags & NGPF_Unkn04) != 0)
             text = gui_strings[479];
         else
             text = gui_strings[478];
         tx_width = my_string_width(text);
-        draw_text_purple_list2(165 - (tx_width >> 1), scr_y, text, 0);
+        draw_text_purple_list2(menu_ui_mul(165) - (tx_width >> 1), scr_y, text, 0);
         lbDisplay.DrawFlags &= ~0x8000;
         if (net_local_player_hosts_the_game())
         {
@@ -1329,7 +1331,7 @@ ubyte show_net_protocol_box(struct ScreenBox *p_box)
         else
             text = gui_strings[478];
         tx_width = my_string_width(text);
-        draw_text_purple_list2(165 - (tx_width >> 1), scr_y, text, 0);
+        draw_text_purple_list2(menu_ui_mul(165) - (tx_width >> 1), scr_y, text, 0);
         lbDisplay.DrawFlags &= ~0x8000;
         if (net_local_player_hosts_the_game())
         {
@@ -1355,7 +1357,7 @@ ubyte show_net_protocol_box(struct ScreenBox *p_box)
         else
             text = gui_strings[478];
         tx_width = my_string_width(text);
-        draw_text_purple_list2(165 - (tx_width >> 1), scr_y, text, 0);
+        draw_text_purple_list2(menu_ui_mul(165) - (tx_width >> 1), scr_y, text, 0);
         lbDisplay.DrawFlags &= ~0x8000;
         if (net_local_player_hosts_the_game())
         {
@@ -1381,7 +1383,7 @@ ubyte show_net_protocol_box(struct ScreenBox *p_box)
         else
             text = gui_strings[478];
         tx_width = my_string_width(text);
-        draw_text_purple_list2(165 - (tx_width >> 1), scr_y, text, 0);
+        draw_text_purple_list2(menu_ui_mul(165) - (tx_width >> 1), scr_y, text, 0);
         lbDisplay.DrawFlags &= ~0x8000;
         if (net_local_player_hosts_the_game())
         {
@@ -1412,13 +1414,13 @@ ubyte show_net_protocol_box(struct ScreenBox *p_box)
         if (nsvc.I.Type == NetSvc_IPX)
         {
             tx_width = 5 * LbTextCharWidth('A');
-            scr_x = ((p_box->Width - tx_width) >> 1) - 4;
+            scr_x = ((p_box->Width - tx_width) >> 1) - menu_ui_mul(4);
             lbDisplay.DrawFlags |= 0x0004;
-            draw_box_purple_list(text_window_x1 + scr_x, text_window_y1 + 22, tx_width + 4, tx_height + 4, 243);
+            draw_box_purple_list(text_window_x1 + scr_x, text_window_y1 + menu_ui_mul(22), tx_width + menu_ui_mul(4), tx_height + menu_ui_mul(4), 243);
             lbDisplay.DrawFlags &= ~0x0004;
 
             lbDisplay.DrawFlags |= 0x8000;
-            draw_text_purple_list2(scr_x + 2, 24, net_proto_param_text, 0);
+            draw_text_purple_list2(scr_x + menu_ui_mul(2), menu_ui_mul(24), net_proto_param_text, 0);
             lbDisplay.DrawFlags &= ~0x8000;
 
             if (byte_1C4806 == 0)
@@ -1482,17 +1484,17 @@ ubyte show_net_protocol_box(struct ScreenBox *p_box)
                   draw_line_purple_list(scr_x + 12, scr_y + 9, scr_x + 12, scr_y + 0, 174);
                   draw_line_purple_list(scr_x + 12, scr_y + 0, scr_x + 15, scr_y + 0, 174);
               }
-              my_set_text_window(p_box->X + 4, p_box->Y + 4, p_box->Width - 8, p_box->Height - 8);
+              my_set_text_window(p_box->X + menu_ui_mul(4), p_box->Y + menu_ui_mul(4), p_box->Width - menu_ui_mul(8), p_box->Height - menu_ui_mul(8));
               if (!byte_1C4994) // Instead of option box, draw keyboard input
               {
                   tx_width = 15 * LbTextCharWidth('A');
-                  scr_x = ((p_box->Width - tx_width) >> 1) - 4;
-                  scr_y = 22;
+                  scr_x = ((p_box->Width - tx_width) >> 1) - menu_ui_mul(4);
+                  scr_y = menu_ui_mul(22);
                   lbDisplay.DrawFlags |= 0x0004;
-                  draw_box_purple_list(scr_x + text_window_x1, text_window_y1 + scr_y, tx_width + 4, tx_height + 4, 243);
+                  draw_box_purple_list(scr_x + text_window_x1, text_window_y1 + scr_y, tx_width + menu_ui_mul(4), tx_height + menu_ui_mul(4), 243);
                   lbDisplay.DrawFlags &= ~0x0004;
                   lbDisplay.DrawFlags |= 0x8000;
-                  draw_text_purple_list2(scr_x + 2, scr_y + 2, net_unkn2_text, 0);
+                  draw_text_purple_list2(scr_x + menu_ui_mul(2), scr_y + menu_ui_mul(2), net_unkn2_text, 0);
                   lbDisplay.DrawFlags &= ~0x8000;
                   if (!byte_1C4806)
                   {
@@ -1541,7 +1543,7 @@ ubyte show_net_faction_box(struct ScreenBox *p_box)
     short scr_y;
     int i;
 
-    my_set_text_window(p_box->X + 2, p_box->Y + 4, p_box->Width - 4, p_box->Height - 8);
+    my_set_text_window(p_box->X + menu_ui_mul(2), p_box->Y + menu_ui_mul(4), p_box->Width - menu_ui_mul(4), p_box->Height - menu_ui_mul(8));
 
     if ((p_box->Flags & 0x1000) == 0)
     {
@@ -1557,21 +1559,21 @@ ubyte show_net_faction_box(struct ScreenBox *p_box)
 
         for (i = 0; i < 3; i++)
         {
-            draw_box_purple_list(p_box->X + 4, p_box->Y + 4 + scr_y,
-              p_box->Width - 8, tx_height + 6, 56);
-            scr_y += tx_height + 7;
+            draw_box_purple_list(p_box->X + menu_ui_mul(4), p_box->Y + menu_ui_mul(4) + scr_y,
+              p_box->Width - menu_ui_mul(8), tx_height + menu_ui_mul(6), 56);
+            scr_y += tx_height + menu_ui_mul(7);
         }
         lbDisplay.DrawFlags = 0;
 
-        copy_box_purple_list(p_box->X - 3, p_box->Y - 3,
-          p_box->Width + 6, p_box->Height + 6);
+        copy_box_purple_list(p_box->X - menu_ui_mul(3), p_box->Y - menu_ui_mul(3),
+          p_box->Width + menu_ui_mul(6), p_box->Height + menu_ui_mul(6));
         p_box->Flags |= 0x1000;
     }
 
     lbFontPtr = small_med_font;
     tx_height = my_char_height('A');
 
-    scr_y = 16;
+    scr_y = menu_ui_mul(16);
     for (i = 0; i < 3; i++)
     {
         if (login_control[0].Faction == i)
@@ -1584,7 +1586,7 @@ ubyte show_net_faction_box(struct ScreenBox *p_box)
             lbDisplay.DrawFlags = 0x0100;
         }
         lbDisplay.DrawFlags |= 0x8000;
-        draw_text_purple_list2(0, scr_y + 3, gui_strings[394 + i], 0);
+        draw_text_purple_list2(0, scr_y + menu_ui_mul(3), gui_strings[394 + i], 0);
         lbDisplay.DrawFlags &= ~0x8000;
 
         scr_y += tx_height + 7;
@@ -1592,7 +1594,7 @@ ubyte show_net_faction_box(struct ScreenBox *p_box)
     lbDisplay.DrawFlags = 0;
 
     // input
-    scr_y = 16;
+    scr_y = menu_ui_mul(16);
     for (i = 0; i < 3; i++)
     {
         if (mouse_down_over_box_coords(text_window_x1, text_window_y1 - 2,
@@ -1617,7 +1619,7 @@ ubyte show_net_team_box(struct ScreenBox *p_box)
     short tx_height;
     int i;
 
-    my_set_text_window(p_box->X + 4, p_box->Y + 4, p_box->Width - 8, p_box->Height - 8);
+    my_set_text_window(p_box->X + menu_ui_mul(4), p_box->Y + menu_ui_mul(4), p_box->Width - menu_ui_mul(8), p_box->Height - menu_ui_mul(8));
 
     if ((p_box->Flags & 0x1000) != 0)
     {
@@ -1639,17 +1641,17 @@ ubyte show_net_team_box(struct ScreenBox *p_box)
 
         for (i = 0; i < 4; i++)
         {
-            draw_box_purple_list(p_box->X + 4, p_box->Y + 4 + scr_y,
-              p_box->Width - 8, tx_height + 4, 56);
-            scr_y += tx_height + 5;
+            draw_box_purple_list(p_box->X + menu_ui_mul(4), p_box->Y + menu_ui_mul(4) + scr_y,
+              p_box->Width - menu_ui_mul(8), tx_height + menu_ui_mul(4), 56);
+            scr_y += tx_height + menu_ui_mul(5);
         }
         lbDisplay.DrawFlags = 0;
-        copy_box_purple_list(p_box->X - 3, p_box->Y - 3,
-          p_box->Width + 6, p_box->Height + 6);
+        copy_box_purple_list(p_box->X - menu_ui_mul(3), p_box->Y - menu_ui_mul(3),
+          p_box->Width + menu_ui_mul(6), p_box->Height + menu_ui_mul(6));
         p_box->Flags |= 0x1000;
     }
 
-    scr_y = 13;
+    scr_y = menu_ui_mul(13);
     for (i = 0; i < 4; i++)
     {
         if (login_control[0].Team == i + 1)
@@ -1662,7 +1664,7 @@ ubyte show_net_team_box(struct ScreenBox *p_box)
             lbDisplay.DrawFlags = 0x100;
         }
         lbDisplay.DrawFlags |= 0x8000;
-        draw_text_purple_list2(0, scr_y + 2, gui_strings[397 + i], 0);
+        draw_text_purple_list2(0, scr_y + menu_ui_mul(2), gui_strings[397 + i], 0);
         lbDisplay.DrawFlags &= ~0x8000;
 
         scr_y += tx_height + 5;
@@ -1670,7 +1672,7 @@ ubyte show_net_team_box(struct ScreenBox *p_box)
     lbDisplay.DrawFlags = 0;
 
     // input
-    scr_y = 13;
+    scr_y = menu_ui_mul(13);
     for (i = 0; i < 4; i++)
     {
         if (mouse_down_over_box_coords(text_window_x1, text_window_y1 + scr_y - 2,
@@ -1713,11 +1715,11 @@ ubyte show_net_groups_box(struct ScreenBox *p_box)
     if ((p_box->Flags & 0x1000) == 0)
     {
         short lines_height;
-        my_set_text_window(p_box->X + 2, p_box->Y + 4, p_box->Width - 4, p_box->Height - 8);
+        my_set_text_window(p_box->X + menu_ui_mul(2), p_box->Y + menu_ui_mul(4), p_box->Width - menu_ui_mul(4), p_box->Height - menu_ui_mul(8));
 
         lbFontPtr = med2_font;
         tx_height = my_char_height('A');
-        scr_y = 1;
+        scr_y = menu_ui_mul(1);
         lbDisplay.DrawFlags = Lb_TEXT_HALIGN_CENTER;
         text = gui_strings[390];
         draw_text_purple_list2(0, scr_y, text, 0);
@@ -1728,18 +1730,19 @@ ubyte show_net_groups_box(struct ScreenBox *p_box)
         tx_height = my_char_height('A');
         lines_height = 8 * tx_height;
         lbDisplay.DrawFlags = Lb_SPRITE_TRANSPAR4;
-        draw_box_purple_list(p_box->X + 4, p_box->Y + 4 + scr_y, p_box->Width - 8, lines_height + 34, 56);
+        draw_box_purple_list(p_box->X + menu_ui_mul(4), p_box->Y + menu_ui_mul(4) + scr_y,
+          p_box->Width - menu_ui_mul(8), lines_height + menu_ui_mul(34), 56);
         lbDisplay.DrawFlags = Lb_TEXT_HALIGN_CENTER;
 
         copy_box_purple_list(p_box->X - 3, p_box->Y - 3, p_box->Width + 6, p_box->Height + 6);
         p_box->Flags |= 0x1000;
     }
 
-    my_set_text_window(p_box->X + 4, p_box->Y + 4, p_box->Width - 8, p_box->Height - 8);
+    my_set_text_window(p_box->X + menu_ui_mul(4), p_box->Y + menu_ui_mul(4), p_box->Width - menu_ui_mul(8), p_box->Height - menu_ui_mul(8));
     lbFontPtr = small_med_font;
     tx_height = my_char_height('A');
 
-    scr_y = 19;
+    scr_y = menu_ui_mul(19);
     lbDisplay.DrawFlags = Lb_TEXT_HALIGN_CENTER;
     if (login_control[0].State == LognCt_NetStarted)
     {
@@ -1845,15 +1848,15 @@ ubyte show_net_users_box(struct ScreenBox *p_box)
         refresh_users_in_net_game();
     }
 
-    my_set_text_window(p_box->X + 4, p_box->Y + 4, p_box->Width - 8, p_box->Height - 8);
+    my_set_text_window(p_box->X + menu_ui_mul(4), p_box->Y + menu_ui_mul(4), p_box->Width - menu_ui_mul(8), p_box->Height - menu_ui_mul(8));
     if ((p_box->Flags & 0x1000) == 0)
     {
         lbFontPtr = med2_font;
         tx_height = my_char_height('A');
         lbDisplay.DrawFlags = 0x0100;
-        draw_text_purple_list2(0, 1, gui_strings[389], 0);
+        draw_text_purple_list2(0, menu_ui_mul(1), gui_strings[389], 0);
         lbDisplay.DrawFlags = 0;
-        scr_y = tx_height + 8;
+        scr_y = tx_height + menu_ui_mul(8);
         lbFontPtr = small_med_font;
         tx_height = my_char_height('A');
         lbDisplay.DrawFlags = 0x0004;
@@ -1861,10 +1864,12 @@ ubyte show_net_users_box(struct ScreenBox *p_box)
         {
             struct TbSprite *p_spr;
             p_spr = &fe_icons_sprites[138];
-            draw_box_purple_list(p_box->X + 4, p_box->Y + scr_y + 4, 109, tx_height + 6, 56);
-            draw_sprite_purple_list(p_box->X + 113, p_box->Y + scr_y + 4, p_spr);
-            draw_box_purple_list(p_box->X + p_spr->SWidth + 113, p_box->Y + scr_y + 4, 15, tx_height + 6, 56);
-            scr_y += tx_height + 9;
+            draw_box_purple_list(p_box->X + menu_ui_mul(4), p_box->Y + scr_y + menu_ui_mul(4),
+              menu_ui_mul(109), tx_height + menu_ui_mul(6), 56);
+            draw_sprite_purple_list(p_box->X + menu_ui_mul(113), p_box->Y + scr_y + menu_ui_mul(4), p_spr);
+            draw_box_purple_list(p_box->X + p_spr->SWidth * menu_ui_scale() + menu_ui_mul(113),
+              p_box->Y + scr_y + menu_ui_mul(4), menu_ui_mul(15), tx_height + menu_ui_mul(6), 56);
+            scr_y += tx_height + menu_ui_mul(9);
         }
         lbDisplay.DrawFlags = 0;
 
@@ -1874,7 +1879,7 @@ ubyte show_net_users_box(struct ScreenBox *p_box)
 
     lbFontPtr = small_med_font;
     tx_height = my_char_height('A');
-    scr_y = 18;
+    scr_y = menu_ui_mul(18);
     if (login_control[0].State == LognCt_NetStarted)
     {
         for (plyr = 0; plyr < PLAYERS_LIMIT; plyr++)
@@ -1894,25 +1899,25 @@ ubyte show_net_users_box(struct ScreenBox *p_box)
                 lbDisplay.DrawFlags = 0;
             }
             tx_width = my_string_width(text);
-            scr_x = (110 - tx_width) >> 1;
+            scr_x = (menu_ui_mul(110) - tx_width) >> 1;
             if (net_local_player_hosts_the_game())
                 lbDisplay.DrawFlags |= 0x8000;
             text = loctext_to_gtext(text);
-            draw_text_purple_list2(scr_x, scr_y + 3, text, 0);
+            draw_text_purple_list2(scr_x, scr_y + menu_ui_mul(3), text, 0);
             lbDisplay.DrawFlags &= ~0x8000;
 
             text = gui_strings[394 + group_factions[plyr]];
-            scr_x = 139 + ((64 - my_string_width(text)) >> 1);
-            draw_text_purple_list2(scr_x, scr_y + 3, text, 0);
+            scr_x = menu_ui_mul(139) + ((menu_ui_mul(64) - my_string_width(text)) >> 1);
+            draw_text_purple_list2(scr_x, scr_y + menu_ui_mul(3), text, 0);
             if (net_player_teams[plyr])
             {
                 struct TbSprite *p_spr, *p_dspr;
                 p_spr = &fe_icons_sprites[138];
                 p_dspr = &fe_icons_sprites[109 + net_player_teams[plyr]];
-                draw_sprite_purple_list(p_box->X + (112 + p_spr->SWidth) + 4,
-                  p_box->Y + 4 + scr_y + 2, p_dspr);
+                draw_sprite_purple_list(p_box->X + menu_ui_mul(112) + p_spr->SWidth * menu_ui_scale() + menu_ui_mul(4),
+                  p_box->Y + menu_ui_mul(4) + scr_y + menu_ui_mul(2), p_dspr);
             }
-            scr_y += tx_height + 9;
+            scr_y += tx_height + menu_ui_mul(9);
         }
 
     }
@@ -1927,16 +1932,16 @@ ubyte show_net_users_box(struct ScreenBox *p_box)
             if (name[0] != '\0')
             {
                 tx_width = my_string_width(name);
-                scr_x = (110 - tx_width) >> 1;
+                scr_x = (menu_ui_mul(110) - tx_width) >> 1;
                 text = loctext_to_gtext(name);
-                draw_text_purple_list2(scr_x, scr_y + 3, text, 0);
-                scr_y += tx_height + 9;
+                draw_text_purple_list2(scr_x, scr_y + menu_ui_mul(3), text, 0);
+                scr_y += tx_height + menu_ui_mul(9);
             }
         }
     }
 
     // input
-    scr_y = 18;
+    scr_y = menu_ui_mul(18);
     if (login_control[0].State == LognCt_NetStarted)
     {
         for (plyr = 0; plyr < PLAYERS_LIMIT; plyr++)
@@ -1956,7 +1961,7 @@ ubyte show_net_users_box(struct ScreenBox *p_box)
                     }
                 }
             }
-            scr_y += tx_height + 9;
+            scr_y += tx_height + menu_ui_mul(9);
         }
     }
 
@@ -2051,7 +2056,7 @@ void init_net_screen_boxes(void)
 #ifdef EXPERIMENTAL_MENU_CENTER_H
     scr_h = global_apps_bar_box.Y;
 #else
-    scr_h = 432;
+    scr_h = global_apps_bar_box.Y;
 #endif
 
     init_screen_box(&net_groups_box, 213, 72, 171, 155, 6);
@@ -2084,10 +2089,10 @@ void init_net_screen_boxes(void)
     init_screen_button(&net_protocol_option_button, 7, 275, net_proto_param_text,
         6, med2_font, 1, 0);
 
-    net_groups_LOGON_button.Width = 85;
-    net_INITIATE_button.Width = 85;
-    net_unkn40_button.Width = 21;
-    net_protocol_select_button.Width = 157;
+    net_groups_LOGON_button.Width = menu_ui_mul(85);
+    net_INITIATE_button.Width = menu_ui_mul(85);
+    net_unkn40_button.Width = menu_ui_mul(21);
+    net_protocol_select_button.Width = menu_ui_mul(157);
     net_protocol_option_button.Width = net_protocol_select_button.Width;
     net_protocol_option_button.CallBackFn = do_net_protocol_option;
     net_INITIATE_button.CallBackFn = do_net_INITIATE;

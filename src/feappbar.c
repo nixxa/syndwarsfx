@@ -28,6 +28,7 @@
 
 #include "campaign.h"
 #include "display.h"
+#include "mydraw.h"
 #include "febrief.h"
 #include "fecntrls.h"
 #include "feequip.h"
@@ -195,14 +196,14 @@ TbBool get_purple_apps_icon_rect(struct ScreenRect *p_rect, short iconid)
                 return false;
             }
             spr = &fe_icons_sprites[app_icons_spr_id[cicnid]];
-            p_rect->Width = spr->SWidth;
-            p_rect->Height = spr->SHeight;
+            p_rect->Width = spr->SWidth * menu_ui_scale();
+            p_rect->Height = spr->SHeight * menu_ui_scale();
             return true;
         }
         if (is_purple_apps_utility_space_reserved(cicnid))
         {
             spr = &fe_icons_sprites[app_icons_spr_id[cicnid]];
-            cx += spr->SWidth + 3;
+            cx += (spr->SWidth + 3) * menu_ui_scale();
         }
     }
 
@@ -217,8 +218,8 @@ TbBool get_purple_apps_icon_rect(struct ScreenRect *p_rect, short iconid)
                 return false;
             }
             spr = &fe_icons_sprites[79];
-            p_rect->Width = spr->SWidth;
-            p_rect->Height = spr->SHeight;
+            p_rect->Width = spr->SWidth * menu_ui_scale();
+            p_rect->Height = spr->SHeight * menu_ui_scale();
             return true;
         }
     }
@@ -452,8 +453,8 @@ void draw_purple_app_email_icon(short cx, short cy, short bri)
     iconid = bri - app_icons_first_brief;
     lbDisplay.DrawFlags = Lb_SPRITE_TRANSPAR4;
     spr = &fe_icons_sprites[102];
-    if (mouse_move_over_rect(cx, cx + spr->SWidth + 1, cy,
-        cy + 1 + spr->SHeight))
+    if (mouse_move_over_rect(cx, cx + spr->SWidth * menu_ui_scale() + 1, cy,
+        cy + 1 + spr->SHeight * menu_ui_scale()))
     {
         if ((byte_1C497F & (1 << iconid)) == 0)
         {
@@ -480,28 +481,29 @@ void draw_purple_app_email_icon(short cx, short cy, short bri)
     lbDisplay.DrawColour = 87;
     if (mission_remain_until_success(brief_store[bri].Mission))
         lbDisplay.DrawFlags |= Lb_TEXT_ONE_COLOR;
-    my_set_text_window(cx, cy, spr->SWidth + 2, spr->SHeight);
-    draw_text_purple_list2(8, 3, misc_text[4], 0);
+    my_set_text_window(cx, cy, spr->SWidth * menu_ui_scale() + menu_ui_mul(2),
+      spr->SHeight * menu_ui_scale());
+    draw_text_purple_list2(menu_ui_mul(8), menu_ui_mul(3), misc_text[4], 0);
 
     lbFontPtr = med2_font;
     sprintf(locstr, "%d", brief_store[bri].RefNum);
     text = loctext_to_gtext(locstr);
-    tx = (35 - LbTextStringWidth(locstr)) >> 1;
-    draw_text_purple_list2(tx, 10, text, 0);
+    tx = (menu_ui_mul(35) - my_string_width(locstr)) >> 1;
+    draw_text_purple_list2(tx, menu_ui_mul(10), text, 0);
 
     lbFontPtr = small2_font;
     sprintf(locstr, "%02d/%02d", (int) brief_store[bri].RecvDay,
         (int) brief_store[bri].RecvMonth);
     text = loctext_to_gtext(locstr);
-    tx = (35 - LbTextStringWidth(locstr)) >> 1;
-    draw_text_purple_list2(tx, 23, text, 0);
+    tx = (menu_ui_mul(35) - my_string_width(locstr)) >> 1;
+    draw_text_purple_list2(tx, menu_ui_mul(23), text, 0);
 
     sprintf(locstr, "%02dNC", (int) brief_store[bri].RecvYear);
     text = loctext_to_gtext(locstr);
-    tx = (35 - LbTextStringWidth(locstr)) >> 1;
-    draw_text_purple_list2(tx, 30, text, 0);
+    tx = (menu_ui_mul(35) - my_string_width(locstr)) >> 1;
+    draw_text_purple_list2(tx, menu_ui_mul(30), text, 0);
 
-    draw_text_purple_list2(4, 37, gui_strings[375], 0);
+    draw_text_purple_list2(menu_ui_mul(4), menu_ui_mul(37), gui_strings[375], 0);
     lbDisplay.DrawFlags = 0;
 }
 
@@ -510,8 +512,8 @@ TbBool get_purple_app_email_icon_inputs(short cx, short cy, short bri)
     struct TbSprite *spr;
 
     spr = &fe_icons_sprites[102];
-    if (mouse_move_over_rect(cx, cx + spr->SWidth + 1, cy,
-        cy + 1 + spr->SHeight))
+    if (mouse_move_over_rect(cx, cx + spr->SWidth * menu_ui_scale() + 1, cy,
+        cy + 1 + spr->SHeight * menu_ui_scale()))
     {
         if (lbDisplay.MLeftButton || (joy.Buttons[0] && !net_unkn_pos_02))
         {
@@ -556,7 +558,8 @@ void show_purple_apps_selection_bar(void)
     {
         struct TbSprite *spr;
         spr = &fe_icons_sprites[102];
-        cx = global_apps_bar_box.X + global_apps_bar_box.Width - spr->SWidth;
+        cx = global_apps_bar_box.X + global_apps_bar_box.Width
+          - spr->SWidth * menu_ui_scale();
         cy = global_apps_bar_box.Y;
     }
 
@@ -570,7 +573,7 @@ void show_purple_apps_selection_bar(void)
         {
             struct TbSprite *spr;
             spr = &fe_icons_sprites[102];
-            cx -= spr->SWidth + 3;
+            cx -= (spr->SWidth + 3) * menu_ui_scale();
         }
     }
 }
@@ -595,7 +598,8 @@ TbBool input_purple_apps_selection_bar(void)
     {
         struct TbSprite *spr;
         spr = &fe_icons_sprites[102];
-        cx = global_apps_bar_box.X + global_apps_bar_box.Width - spr->SWidth;
+        cx = global_apps_bar_box.X + global_apps_bar_box.Width
+          - spr->SWidth * menu_ui_scale();
         cy = global_apps_bar_box.Y;
     }
 
@@ -609,7 +613,7 @@ TbBool input_purple_apps_selection_bar(void)
         {
             struct TbSprite *spr;
             spr = &fe_icons_sprites[102];
-            cx -= spr->SWidth + 3;
+            cx -= (spr->SWidth + 3) * menu_ui_scale();
         }
     }
 

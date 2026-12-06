@@ -695,27 +695,49 @@ void purple_text_box_set_scroll_vertical_pos(struct ScreenTextBox *p_box, short 
     p_box->TextTopLine = p_box->Lines * p_box->ScrollBarPos / p_box->ScrollWindowHeight;
 }
 
+static void set_scroll_bar_box(struct ScreenBox *p_box, int x, int y,
+  int width, int height, int drawspeed)
+{
+    p_box->Flags = GBxFlg_Unkn0001;
+    p_box->DrawFn = flashy_draw_purple_box;
+    p_box->SpecialDrawFn = NULL;
+    p_box->Colour = 0xF7;
+    p_box->BGColour = 0x38;
+    p_box->X = x;
+    p_box->Y = y;
+    p_box->Width = width;
+    p_box->Height = height;
+    p_box->DrawSpeed = drawspeed;
+}
+
 void init_scroll_bar_for_text_box(struct ScreenBox *ar_scroll_bar, struct ScreenTextBox *p_box)
 {
-    init_screen_box(&ar_scroll_bar[ScrlBB_AreaAbv], p_box->X + p_box->Width - 12,
-      p_box->Y + p_box->ScrollWindowOffset + 5,
-      6, p_box->ScrollBarPos, p_box->DrawSpeed);
+    int s;
+    int x, y, ax, ay;
+    int below_h;
 
-    init_screen_box(&ar_scroll_bar[ScrlBB_HndlBox], p_box->X + p_box->Width - 12,
-      p_box->Y + p_box->ScrollWindowOffset + 5 + p_box->ScrollBarPos,
-      6, p_box->ScrollBarSize, p_box->DrawSpeed);
+    /* Coordinates are already screen pixels. Do not pass them through
+       init_screen_box(), which would scale them a second time. */
+    s = menu_ui_scale();
+    x = p_box->X + p_box->Width - 12 * s;
+    y = p_box->Y + p_box->ScrollWindowOffset + 5 * s;
+    set_scroll_bar_box(&ar_scroll_bar[ScrlBB_AreaAbv], x, y,
+      6 * s, p_box->ScrollBarPos, p_box->DrawSpeed);
+    set_scroll_bar_box(&ar_scroll_bar[ScrlBB_HndlBox], x, y + p_box->ScrollBarPos,
+      6 * s, p_box->ScrollBarSize, p_box->DrawSpeed);
+    below_h = p_box->ScrollWindowHeight + s - (p_box->ScrollBarPos + p_box->ScrollBarSize);
+    if (below_h < 0)
+        below_h = 0;
+    set_scroll_bar_box(&ar_scroll_bar[ScrlBB_AreaBlw], x,
+      y + p_box->ScrollBarPos + p_box->ScrollBarSize,
+      6 * s, below_h, p_box->DrawSpeed);
 
-    init_screen_box(&ar_scroll_bar[ScrlBB_AreaBlw], p_box->X + p_box->Width - 12,
-      p_box->Y + p_box->ScrollWindowOffset + 5 + p_box->ScrollBarPos + p_box->ScrollBarSize,
-      6, p_box->ScrollWindowHeight + 1 - (p_box->ScrollBarPos + p_box->ScrollBarSize), p_box->DrawSpeed);
-
-    init_screen_box(&ar_scroll_bar[ScrlBB_ArrowUp], p_box->X + p_box->Width - 13,
-      p_box->Y + p_box->ScrollWindowHeight + p_box->ScrollWindowOffset + 9,
-      8, 9, p_box->DrawSpeed);
-
-    init_screen_box(&ar_scroll_bar[ScrlBB_ArrowDn], p_box->X + p_box->Width - 13,
-      p_box->Y + p_box->ScrollWindowHeight + p_box->ScrollWindowOffset + 18,
-      8, 9, p_box->DrawSpeed);
+    ax = p_box->X + p_box->Width - 13 * s;
+    ay = p_box->Y + p_box->ScrollWindowHeight + p_box->ScrollWindowOffset;
+    set_scroll_bar_box(&ar_scroll_bar[ScrlBB_ArrowUp], ax, ay + 9 * s,
+      8 * s, 9 * s, p_box->DrawSpeed);
+    set_scroll_bar_box(&ar_scroll_bar[ScrlBB_ArrowDn], ax, ay + 18 * s,
+      8 * s, 9 * s, p_box->DrawSpeed);
 }
 
 void input_purple_text_box_wth_scroll(struct ScreenTextBox *p_box, struct ScreenBox *ar_scroll_bar)

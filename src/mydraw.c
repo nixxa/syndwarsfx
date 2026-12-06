@@ -22,9 +22,13 @@
 #include "bfsprite.h"
 #include "bftext.h"
 
+#include "bfscreen.h"
+#include "bfsprite.h"
+
 #include "display.h"
 #include "game.h"
 #include "game_data.h"
+#include "game_options.h"
 #include "game_sprts.h"
 #include "swlog.h"
 #include "util.h"
@@ -36,6 +40,34 @@ const TbPixel text_colours[] = {
 
 ushort my_font_flags = MyFF_NONE;
 ubyte byte_197160 = 0;
+
+int menu_ui_scale(void)
+{
+    int sw, sh, sx, sy;
+
+    /* Briefing uses SCRT_MISSION too, but it is still the purple menu.
+       The tactical view sizes its own panels, so leave that at 1:1. */
+    if (ingame.DisplayMode != DpM_PURPLEMNU)
+        return 1;
+
+    sw = lbDisplay.GraphicsWindowWidth;
+    sh = lbDisplay.GraphicsWindowHeight;
+    if (sw < 640 || sh < 480)
+        return 1;
+
+    sx = sw / 640;
+    sy = sh / 480;
+    if (sy < sx)
+        sx = sy;
+    if (sx < 1)
+        sx = 1;
+    return sx;
+}
+
+int menu_ui_mul(int design_px)
+{
+    return design_px * menu_ui_scale();
+}
 
 ubyte my_char_to_upper(ubyte c)
 {
@@ -160,17 +192,34 @@ ubyte my_char_padding_bottom(uchar c)
 
 ubyte my_char_height(uchar c)
 {
-    return LbSprFontCharHeight(lbFontPtr, c)
+    int h;
+
+    h = LbSprFontCharHeight(lbFontPtr, c)
       - my_char_padding_top(c)
       - my_char_padding_bottom(c);
+    h *= menu_ui_scale();
+    if (h > 255)
+        h = 255;
+    return h;
+}
+
+/** Glyph advance in the same pixels as the current text window. */
+static int menu_layout_char_width(ulong chr)
+{
+    return LbTextCharWidth(chr) * menu_ui_scale();
 }
 
 ubyte my_char_width(uchar c)
 {
+    int w;
+
     if ((my_font_flags & MyFF_UPPERCASE) != 0) {
         c = my_char_to_upper(c);
     }
-    return LbTextCharWidth(c);
+    w = menu_layout_char_width(c);
+    if (w > 255)
+        w = 255;
+    return w;
 }
 
 
@@ -241,7 +290,7 @@ ushort my_count_lines(const char *text)
         }
         if (chr >= 0x0E)
         {
-            txline_len += LbSprFontCharWidth(lbFontPtr, chr);
+            txline_len += menu_layout_char_width(chr);
         }
 
       if (txline_len > (text_window_x2 - text_window_x1))
@@ -268,7 +317,7 @@ ushort my_count_lines(const char *text)
             txline_len -= last_brkpoint_lnlen;
             nlines++;
             if (text[last_brkpoint_pos - 1] == ' ') {
-                txline_len -= LbSprFontCharWidth(lbFontPtr, ' ');
+                txline_len -= menu_layout_char_width(' ');
             }
         }
       }
@@ -334,16 +383,27 @@ static short my_draw_one_char(short x, short y, char c)
     if ((my_font_flags & MyFF_UPPERCASE) != 0) {
         uc = fontchrtoupper(c);
     }
-    dy = my_font_to_yshift(lbFontPtr, uc);
+    dy = my_font_to_yshift(lbFontPtr, uc) * menu_ui_scale();
 
-    if ((lbDisplay.DrawFlags & Lb_TEXT_ONE_COLOR) != 0) {
-        LbSpriteDrawOneColour(x, y - dy,
-          LbFontCharSprite(lbFontPtr, uc),
-          lbDisplay.DrawColour);
-    } else {
-        LbSpriteDraw(x, y - dy, LbFontCharSprite(lbFontPtr, uc));
+    {
+        const struct TbSprite *spr;
+        int units;
+
+        spr = LbFontCharSprite(lbFontPtr, uc);
+        units = 16 * menu_ui_scale();
+        if ((lbDisplay.DrawFlags & Lb_TEXT_ONE_COLOR) != 0) {
+            if (units == 16)
+                LbSpriteDrawOneColour(x, y - dy, spr, lbDisplay.DrawColour);
+            else
+                LbSpriteDrawResizedOneColour(x, y - dy, units, spr, lbDisplay.DrawColour);
+        } else {
+            if (units == 16)
+                LbSpriteDraw(x, y - dy, spr);
+            else
+                LbSpriteDrawResized(x, y - dy, units, spr);
+        }
     }
-    return LbTextCharWidth(uc);
+    return my_char_width(uc);
 }
 
 /** Draw characters from `text` between `k_beg` and `k_end`, minding control sequences.
@@ -479,14 +539,14 @@ ushort my_draw_text(short x, short y, const char *text, ushort startline)
             if (uch == '-')
             {
                 pv_ck_end = ck_end;
-                ck_width = cur_ck_width + LbTextCharWidth(uch);
+                ck_width = cur_ck_width + menu_layout_char_width(uch);
             }
             else if (uch == ' ')
             {
                 pv_ck_end = ck_end;
                 ck_width = cur_ck_width;
             }
-            cur_ck_width += LbTextCharWidth(uch);
+            cur_ck_width += menu_layout_char_width(uch);
         }
 
         if ((ushort)cur_ck_width > wndw_width)
@@ -495,7 +555,7 @@ ushort my_draw_text(short x, short y, const char *text, ushort startline)
           {
             uch = text[ck_end];
             if (uch != '\0') {
-                cur_ck_width -= LbTextCharWidth(uch);
+                cur_ck_width -= menu_layout_char_width(uch);
             }
 
             // go back with ck_end to the previous non-control char
@@ -504,7 +564,7 @@ ushort my_draw_text(short x, short y, const char *text, ushort startline)
             } while ((ubyte)text[ck_end] <= 0x1F);
 
             uch = text[ck_end];
-            fin_ck_width = cur_ck_width - LbTextCharWidth(uch);
+            fin_ck_width = cur_ck_width - menu_layout_char_width(uch);
 
             // go back with ck_end to the previous non-control char again
             do {
@@ -512,8 +572,8 @@ ushort my_draw_text(short x, short y, const char *text, ushort startline)
             } while ((ubyte)text[ck_end] <= 0x1F);
 
             uch = text[ck_end];
-            fin_ck_width = fin_ck_width - LbTextCharWidth(uch);
-            fin_ck_width = fin_ck_width + LbTextCharWidth('-');
+            fin_ck_width = fin_ck_width - menu_layout_char_width(uch);
+            fin_ck_width = fin_ck_width + menu_layout_char_width('-');
 
             if (startline > cur_line)
             {
@@ -553,7 +613,7 @@ ushort my_draw_text(short x, short y, const char *text, ushort startline)
 
             cur_ck_width -= ck_width;
             if (text[pv_ck_end - 1] == ' ') {
-              cur_ck_width -= LbTextCharWidth(' ');
+              cur_ck_width -= menu_layout_char_width(' ');
             }
           }
           scr_x = beg_x;

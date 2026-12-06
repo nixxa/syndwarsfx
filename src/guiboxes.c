@@ -230,25 +230,31 @@ short mouse_move_y_coord_over_box_base(struct ScreenBoxBase *box)
 
 void init_screen_box(struct ScreenBox *p_box, ScrCoord x, ScrCoord y, ushort width, ushort height, int drawspeed)
 {
+    int s;
+
+    s = menu_ui_scale();
     p_box->Flags = GBxFlg_Unkn0001;
     p_box->DrawFn = flashy_draw_purple_box;
     p_box->SpecialDrawFn = NULL;
     p_box->Colour = 0xF7;
     p_box->BGColour = 0x38;
-    p_box->X = x;
-    p_box->Y = y;
-    p_box->Width = width;
-    p_box->Height = height;
+    p_box->X = x * s;
+    p_box->Y = y * s;
+    p_box->Width = width * s;
+    p_box->Height = height * s;
     p_box->DrawSpeed = drawspeed;
 }
 
 void init_screen_text_box(struct ScreenTextBox *p_box, ScrCoord x, ScrCoord y,
   ushort width, ushort height, int drawspeed, struct TbSprite *p_font, ushort textspeed)
 {
+    int s;
+
+    s = menu_ui_scale();
     p_box->Flags = GBxFlg_Unkn0001;
     p_box->DrawFn = flashy_draw_purple_text_box;
     p_box->Text = 0;
-    p_box->LineSpacing = 4;
+    p_box->LineSpacing = 4 * s;
     p_box->DrawTextFn = NULL;
     p_box->Buttons[0] = 0;
     p_box->Infos[0] = 0;
@@ -258,29 +264,32 @@ void init_screen_text_box(struct ScreenTextBox *p_box, ScrCoord x, ScrCoord y,
     p_box->ScrollWindowOffset = 0;
     p_box->LineHeight = 0;
     p_box->Lines = 0;
-    p_box->X = x;
-    p_box->Y = y;
-    p_box->Height = height;
+    p_box->X = x * s;
+    p_box->Y = y * s;
+    p_box->Height = height * s;
     p_box->DrawSpeed = drawspeed;
     p_box->Font = p_font;
     p_box->TextSpeed = textspeed;
-    p_box->Width = width;
-    p_box->ScrollWindowHeight = p_box->Height - 31;
+    p_box->Width = width * s;
+    p_box->ScrollWindowHeight = p_box->Height - 31 * s;
 }
 
 void init_screen_button(struct ScreenButton *p_box, ScrCoord x, ScrCoord y,
   const char *text, int drawspeed, struct TbSprite *p_font, int textspeed, int flags)
 {
+    int s;
+
+    s = menu_ui_scale();
     lbFontPtr = p_font;
-    p_box->Y = y;
-    p_box->Width = my_string_width(text) + 4;
-    p_box->Height = my_char_height('A') + 6;
+    p_box->Width = my_string_width(text) + 4 * s;
+    p_box->Height = my_char_height('A') + 6 * s;
     p_box->DrawSpeed = drawspeed;
     p_box->Font = p_font;
     p_box->Flags = flags | GBxFlg_Unkn0001;
     if ((flags & 0x80) != 0)
-        x -= p_box->Width;
-    p_box->X = x;
+        x -= p_box->Width / s;
+    p_box->X = x * s;
+    p_box->Y = y * s;
     p_box->DrawFn = flashy_draw_purple_button;
     p_box->DrawTextFn = button_text;
     p_box->CallBackFn = NULL;
@@ -310,10 +319,15 @@ void init_screen_info_box(struct ScreenInfoBox *p_box, ScrCoord x, ScrCoord y, u
     else
         font_h = font1_h;
 
-    p_box->X = x;
-    p_box->Y = y;
-    p_box->Width = width;
-    p_box->Height = font_h + 6;
+    {
+        int s;
+
+        s = menu_ui_scale();
+        p_box->X = x * s;
+        p_box->Y = y * s;
+        p_box->Width = width * s;
+        p_box->Height = font_h + 6 * s;
+    }
     p_box->Flags = GBxFlg_Unkn0001;
     p_box->DrawFn = flashy_draw_purple_info_box;
     p_box->DrawTextFn = info_box_text;

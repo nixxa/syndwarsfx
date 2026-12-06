@@ -100,10 +100,10 @@ ubyte show_campaigns_list(struct ScreenBox *box)
     int cy;
 
     lbFontPtr = small_med_font;
-    box_width = box->Width - 8;
-    box_height = box->Height - 8;
-    my_set_text_window(box->X + 4, box->Y + 4, box_width, box_height);
-    byte_197160 = 4;
+    box_width = box->Width - menu_ui_mul(8);
+    box_height = box->Height - menu_ui_mul(8);
+    my_set_text_window(box->X + menu_ui_mul(4), box->Y + menu_ui_mul(4), box_width, box_height);
+    byte_197160 = menu_ui_mul(4);
     ncampgns = selectable_campaigns_count();
     campgn_height = box_height / (ncampgns + 1);
     cy = box_height / (ncampgns + 1);
@@ -113,6 +113,7 @@ ubyte show_campaigns_list(struct ScreenBox *box)
     for (campgn = 0; campgn < ncampgns; campgn++)
     {
         int hbeg;
+        int line_span;
 
         p_campgn = &campaigns[campgn];
         text = gui_strings[p_campgn->TextId];
@@ -121,7 +122,8 @@ ubyte show_campaigns_list(struct ScreenBox *box)
             lbDisplay.DrawFlags = Lb_TEXT_HALIGN_CENTER|Lb_TEXT_ONE_COLOR;
         else
             lbDisplay.DrawFlags = Lb_TEXT_HALIGN_CENTER;
-        hbeg = cy - (4 * nlines - 4 + nlines * line_height) / 2;
+        line_span = menu_ui_mul(4);
+        hbeg = cy - (line_span * nlines - line_span + nlines * line_height) / 2;
         lbDisplay.DrawFlags |= 0x8000;
         text = gui_strings[GSTR_CPG_CAMPAIGN_NAME + 100 * campgn];
         draw_text_purple_list2(0, hbeg, text, 0);
@@ -133,12 +135,14 @@ ubyte show_campaigns_list(struct ScreenBox *box)
     for (campgn = 0; campgn < ncampgns; campgn++)
     {
         int hbeg, hend;
+        int line_span;
 
         p_campgn = &campaigns[campgn];
         text = gui_strings[p_campgn->TextId];
         nlines = my_count_lines(text);
-        hbeg = cy - (4 * nlines - 4 + nlines * line_height) / 2;
-        hend = hbeg + (line_height + 4) * (nlines - 1) + line_height;
+        line_span = menu_ui_mul(4);
+        hbeg = cy - (line_span * nlines - line_span + nlines * line_height) / 2;
+        hend = hbeg + (line_height + line_span) * (nlines - 1) + line_height;
         if (lbDisplay.LeftButton)
         {
             short msy, msx;
@@ -164,23 +168,25 @@ ubyte show_login_name(struct ScreenBox *p_box)
     short scr_x;
 
     lbFontPtr = med2_font;
-    my_set_text_window(p_box->X + 4, p_box->Y + 4, p_box->Width - 8, p_box->Height - 8);
-    scr_x = my_string_width(gui_strings[454]) + 2;
+    my_set_text_window(p_box->X + menu_ui_mul(4), p_box->Y + menu_ui_mul(4),
+      p_box->Width - menu_ui_mul(8), p_box->Height - menu_ui_mul(8));
+    scr_x = my_string_width(gui_strings[454]) + menu_ui_mul(2);
     if ((p_box->Flags & 0x8000) == 0)
     {
         lbFontPtr = med_font;
-        draw_text_purple_list2(0, 2, gui_strings[454], 0);
+        draw_text_purple_list2(0, menu_ui_mul(2), gui_strings[454], 0);
         lbDisplay.DrawFlags = 4;
-        draw_box_purple_list(scr_x + text_window_x1, text_window_y1, 0xF4u, 0xEu, 243);
+        draw_box_purple_list(scr_x + text_window_x1, text_window_y1,
+          menu_ui_mul(0xF4), menu_ui_mul(0xE), 243);
         lbDisplay.DrawFlags = 0;
-        copy_box_purple_list(p_box->X - 3, p_box->Y - 3,
-          p_box->Width + 6, p_box->Height + 6);
+        copy_box_purple_list(p_box->X - menu_ui_mul(3), p_box->Y - menu_ui_mul(3),
+          p_box->Width + menu_ui_mul(6), p_box->Height + menu_ui_mul(6));
         lbFontPtr = med2_font;
         p_box->Flags |= 0x8000;
         reset_buffered_keys();
   }
     user_read_value(login_name, 0xFu, 1);
-    draw_text_purple_list2(scr_x + 2, 2, login_name, 0);
+    draw_text_purple_list2(scr_x + menu_ui_mul(2), menu_ui_mul(2), login_name, 0);
     if (strcmp(login_name, "POOSLICE") == 0)
     {
         ingame.UserFlags |= UsrF_Cheats;
@@ -194,7 +200,8 @@ ubyte show_login_name(struct ScreenBox *p_box)
         p_spr = LbFontCharSprite(lbFontPtr, 45);
         tx_width = my_string_width(login_name);
         if (p_spr != NULL)
-            draw_sprite_purple_list(text_window_x1 + scr_x + 2 + tx_width, text_window_y1 + 6, p_spr);
+            draw_sprite_purple_list(text_window_x1 + scr_x + menu_ui_mul(2) + tx_width,
+              text_window_y1 + menu_ui_mul(6), p_spr);
     }
     return 0;
 }
@@ -236,7 +243,7 @@ void init_login_screen_boxes(void)
 #ifdef EXPERIMENTAL_MENU_CENTER_H
     scr_h = lbDisplay.GraphicsWindowHeight;
 #else
-    scr_h = 480;
+    scr_h = lbDisplay.GraphicsWindowHeight;
 #endif
 
     init_screen_box(&login_campaigns_box, 219u, 159u, 200u, 100, 6);
@@ -260,7 +267,27 @@ void init_login_screen_boxes(void)
     login_continue_button.Border = border;
 
     lbFontPtr = med2_font;
-    login_name_box.Width = my_string_width(gui_strings[454]) + 254;
+    login_name_box.Width = my_string_width(gui_strings[454]) + menu_ui_mul(254);
+    lbFontPtr = small_med_font;
+    {
+        int campgn;
+        int name_w;
+        int widest;
+        int nnames;
+
+        widest = login_campaigns_box.Width;
+        nnames = selectable_campaigns_count();
+        for (campgn = 0; campgn < nnames; campgn++)
+        {
+            name_w = my_string_width(gui_strings[GSTR_CPG_CAMPAIGN_NAME + 100 * campgn])
+              + menu_ui_mul(24);
+            if (name_w > widest)
+                widest = name_w;
+        }
+        if (widest > scr_w - menu_ui_mul(8))
+            widest = scr_w - menu_ui_mul(8);
+        login_campaigns_box.Width = widest;
+    }
     login_campaigns_box.X = (scr_w - login_campaigns_box.Width) / 2 - 1;
     login_name_box.X = (scr_w - login_name_box.Width) / 2 - 1;
     login_continue_button.X = (scr_w - login_continue_button.Width) / 2 - 1;

@@ -39,6 +39,7 @@
 #include "guitext.h"
 #include "purpldrw.h"
 #include "display.h"
+#include "feappbar.h"
 #include "game_sprts.h"
 #include "game.h"
 #include "keyboard.h"
@@ -214,9 +215,9 @@ ubyte show_brief_netscan_box(struct ScreenTextBox *p_box)
     short border, margin, scrollbar_width;
     ubyte drawn = true;
 
-    border = 4;
-    margin = 4;
-    scrollbar_width = 12;
+    border = menu_ui_mul(4);
+    margin = menu_ui_mul(4);
+    scrollbar_width = menu_ui_mul(12);
     if (open_brief < 0)
     {
         draw_noise_box_purple_list(p_box->X, p_box->Y, p_box->Width, p_box->Height);
@@ -280,11 +281,40 @@ void flic_netscan_open_anim(ubyte netno)
 
 void purple_unkn2_data_to_screen(void)
 {
-    TbPixel *buf;
-    buf = embanim_type_get_output_buffer(AniSl_NETSCAN);
-    LbScreenSetGraphicsWindow(brief_graphical_box.X + 1, brief_graphical_box.Y + 1,
-      brief_graphical_box.Width - 2, brief_graphical_box.Height - 2);
-    LbScreenCopy(buf, lbDisplay.GraphicsWindowPtr, lbDisplay.GraphicsWindowHeight);
+    TbPixel *src_buf;
+    TbPixel *dst;
+    short fw, fh;
+    short dw, dh;
+    int dy;
+
+    src_buf = embanim_type_get_output_buffer(AniSl_NETSCAN);
+    if (!embanim_flic_dimensions(AniSl_NETSCAN, &fw, &fh)) {
+        fw = 320;
+        fh = 200;
+    }
+    if (fw < 1 || fh < 1)
+        return;
+
+    /* The frame is stored with the FLI line width. Scale it into the
+       panel instead of copying with the panel width as the stride. */
+    dw = brief_graphical_box.Width - 2;
+    dh = brief_graphical_box.Height - 2;
+    if (dw < 1 || dh < 1)
+        return;
+    LbScreenSetGraphicsWindow(brief_graphical_box.X + 1, brief_graphical_box.Y + 1, dw, dh);
+    dst = lbDisplay.GraphicsWindowPtr;
+    for (dy = 0; dy < dh; dy++)
+    {
+        TbPixel *src;
+        int dx;
+        int sy;
+
+        sy = dy * fh / dh;
+        src = src_buf + sy * fw;
+        for (dx = 0; dx < dw; dx++)
+            dst[dx] = src[dx * fw / dw];
+        dst += lbDisplay.GraphicsScreenWidth;
+    }
     LbScreenSetGraphicsWindow(0, 0, lbDisplay.GraphicsScreenWidth,
         lbDisplay.GraphicsScreenHeight);
 }
@@ -334,14 +364,14 @@ void show_citymap_city_selection(struct ScreenBox *box)
     short dy;
 
     text_h = my_char_height('A');
-    dy = text_h + 4;
+    dy = text_h + menu_ui_mul(4);
     for (city_id = 0; city_id < num_cities; city_id++)
     {
         const char *text;
         if ((cities[city_id].Flags & CitF_Unkn01) == 0)
             continue;
 
-        dy += text_h + 4;
+        dy += text_h + menu_ui_mul(4);
         lbDisplay.DrawFlags |= 0x8000;
         text = city_full_name(city_id);
         draw_text_purple_list2(0, dy, text, 0);
@@ -356,13 +386,13 @@ ubyte input_citymap_city_selection(struct ScreenBox *p_box)
     short dy;
 
     text_h = my_char_height('A');
-    dy = text_h + 4;
+    dy = text_h + menu_ui_mul(4);
     for (city_id = 0; city_id < num_cities; city_id++)
     {
         if ((cities[city_id].Flags & CitF_Unkn01) == 0)
             continue;
 
-        dy += text_h + 4;
+        dy += text_h + menu_ui_mul(4);
         if (lbDisplay.LeftButton)
         {
             if (mouse_move_over_box_coords(text_window_x1, text_window_y1 + dy,
@@ -510,8 +540,8 @@ ubyte show_citymap_box(struct ScreenBox *p_box)
     if (!brief_state_city_selected)
     {
         lbFontPtr = small_med_font;
-        my_set_text_window(p_box->X + 4, p_box->Y + 4,
-            p_box->Width - 8, p_box->Height - 8);
+        my_set_text_window(p_box->X + menu_ui_mul(4), p_box->Y + menu_ui_mul(4),
+            p_box->Width - menu_ui_mul(8), p_box->Height - menu_ui_mul(8));
         lbDisplay.DrawFlags = Lb_TEXT_HALIGN_CENTER;
         draw_text_purple_list2(0, 0, gui_strings[483], 0);
         brief_NETSCAN_COST_box.Text2[0] = '\0';
@@ -630,8 +660,9 @@ void load_netscan_data(ubyte city_id, ubyte level)
 {
     int i;
 
-    my_set_text_window(brief_netscan_box.X + 4, brief_netscan_box.ScrollWindowOffset + brief_netscan_box.Y + 4,
-      brief_netscan_box.Width - 20, brief_netscan_box.ScrollWindowHeight);
+    my_set_text_window(brief_netscan_box.X + menu_ui_mul(4),
+      brief_netscan_box.ScrollWindowOffset + brief_netscan_box.Y + menu_ui_mul(4),
+      brief_netscan_box.Width - menu_ui_mul(20), brief_netscan_box.ScrollWindowHeight);
     lbFontPtr = small_med_font;
     brief_netscan_box.Lines = 0;
     load_netscan_text_data(cities[city_id].MapID, level);
@@ -720,7 +751,7 @@ void init_brief_screen_boxes(void)
 #ifdef EXPERIMENTAL_MENU_CENTER_H
     scr_h = global_apps_bar_box.Y;
 #else
-    scr_h = 432;
+    scr_h = global_apps_bar_box.Y;
 #endif
 
     init_screen_text_box(&brief_netscan_box, 7, 281, 322, 145,
@@ -776,8 +807,8 @@ void init_brief_screen_boxes(void)
 
     // Boxes defining areas done; now reposition components inside
 
-    space_w = 5;
-    space_h = 5;
+    space_w = menu_ui_mul(5);
+    space_h = menu_ui_mul(5);
     brief_NETSCAN_COST_box.X = brief_netscan_box.X + space_w;
     brief_NETSCAN_COST_box.Y = brief_netscan_box.Y + brief_netscan_box.Height - brief_NETSCAN_COST_box.Height - space_h;
     // no need to update brief_NETSCAN_button.X - it will happen on the update below
@@ -785,7 +816,7 @@ void init_brief_screen_boxes(void)
 
     unkn1_ACCEPT_button.X = brief_mission_text_box.X + space_w;
     unkn1_ACCEPT_button.Y = brief_mission_text_box.Y + brief_mission_text_box.Height - unkn1_ACCEPT_button.Height - space_h;
-    unkn1_CANCEL_button.X = brief_mission_text_box.X + brief_mission_text_box.Width - unkn1_CANCEL_button.Width - space_w - SCROLL_BAR_WIDTH;
+    unkn1_CANCEL_button.X = brief_mission_text_box.X + brief_mission_text_box.Width - unkn1_CANCEL_button.Width - space_w - menu_ui_mul(SCROLL_BAR_WIDTH);
     unkn1_CANCEL_button.Y = brief_mission_text_box.Y + brief_mission_text_box.Height - unkn1_CANCEL_button.Height - space_h;
 }
 
@@ -794,10 +825,13 @@ void update_brief_screen_netscan_button(ushort text_id)
     const char *text;
 
     text = gui_strings[text_id];
-    init_screen_button(&brief_NETSCAN_button,
-      brief_netscan_box.X + brief_netscan_box.Width - 17, brief_NETSCAN_COST_box.Y,
+    init_screen_button(&brief_NETSCAN_button, 0, 0,
       text, 6, med2_font, 1, 0x80);
-    brief_NETSCAN_COST_box.Width = brief_netscan_box.Width - 10 - brief_NETSCAN_button.Width - 17;
+    brief_NETSCAN_button.X = brief_netscan_box.X + brief_netscan_box.Width
+      - menu_ui_mul(17) - brief_NETSCAN_button.Width;
+    brief_NETSCAN_button.Y = brief_NETSCAN_COST_box.Y;
+    brief_NETSCAN_COST_box.Width = brief_netscan_box.Width - menu_ui_mul(10)
+      - brief_NETSCAN_button.Width - menu_ui_mul(17);
     brief_NETSCAN_button.CallBackFn = brief_do_netscan_enhance;
 }
 

@@ -91,14 +91,14 @@ void draw_mission_stats_names_column(struct ScreenBox *box,
     lbDisplay.DrawFlags = 0;
     lbFontPtr = med_font;
     fheight = my_char_height('A');
-    lnheight = fheight + 4;
-    sepheight = fheight + 4;
+    lnheight = fheight + menu_ui_mul(4);
+    sepheight = fheight + menu_ui_mul(4);
 
     if (research_ln + scilost_ln >= 4) // compact mode
         sepheight /= 2;
 
     // Row with names
-    x = 20;
+    x = menu_ui_mul(20);
     y = sepheight;
 
     // Reference no
@@ -151,14 +151,14 @@ void draw_mission_stats_vals_static(struct ScreenBox *box,
     lbDisplay.DrawFlags = 0;
     lbFontPtr = med_font;
     fheight = my_char_height('A');
-    lnheight = fheight + 4;
-    sepheight = fheight + 4;
+    lnheight = fheight + menu_ui_mul(4);
+    sepheight = fheight + menu_ui_mul(4);
 
     if (research_ln + scilost_ln >= 4) // compact mode
         sepheight /= 2;
 
     // Row with values
-    x = MISSION_STATS_SECOND_COLUMN_X;
+    x = menu_ui_mul(MISSION_STATS_SECOND_COLUMN_X);
     y = sepheight;
     p_mistat = &mission_status[p_rep->BriefNo];
 
@@ -261,7 +261,7 @@ short new_weapomn_mods_text_width(struct DebriefReport *p_rep)
     snprint_concat_comma_separated_weapons_list(locstr, sizeof(locstr), p_rep->WeaponsResearched);
     snprint_concat_comma_separated_cybmods_list(locstr, sizeof(locstr), p_rep->ModsResearched);
 
-    return LbTextStringWidth(locstr);
+    return my_string_width(locstr);
 }
 
 /** Returns width of the scientists died line in debriefing.
@@ -275,7 +275,7 @@ short scientists_died_text_width(struct DebriefReport *p_rep)
 
     snprintf(locstr, sizeof(locstr), "%d: %s", p_rep->ScientistsLost, scientist_lost_reason);
 
-    return LbTextStringWidth(locstr);
+    return my_string_width(locstr);
 }
 
 void draw_mission_stats_vals_dynamic(struct ScreenBox *box,
@@ -289,13 +289,13 @@ void draw_mission_stats_vals_dynamic(struct ScreenBox *box,
     lbDisplay.DrawFlags = 0;
     lbFontPtr = med_font;
     fheight = my_char_height('A');
-    lnheight = fheight + 4;
-    sepheight = fheight + 4;
+    lnheight = fheight + menu_ui_mul(4);
+    sepheight = fheight + menu_ui_mul(4);
 
     if (research_ln + scilost_ln >= 4) // compact mode
         sepheight /= 2;
 
-    x = MISSION_STATS_SECOND_COLUMN_X;
+    x = menu_ui_mul(MISSION_STATS_SECOND_COLUMN_X);
     y = sepheight + 4 * lnheight + sepheight + 2 * lnheight;
 
     if (research_ln > 0)
@@ -306,7 +306,7 @@ void draw_mission_stats_vals_dynamic(struct ScreenBox *box,
         text = loctext_to_gtext(locstr);
 
         // If cannot fit in expected num of lines, use smaller font
-        if (LbTextStringWidth(text) > research_ln * (box->Width - 8 - MISSION_STATS_SECOND_COLUMN_X))
+        if (my_string_width(text) > research_ln * (box->Width - menu_ui_mul(8) - menu_ui_mul(MISSION_STATS_SECOND_COLUMN_X)))
             lbFontPtr = small_med_font;
         draw_text_purple_list2(x, y, text, 0);
         lbFontPtr = med_font;
@@ -318,7 +318,7 @@ void draw_mission_stats_vals_dynamic(struct ScreenBox *box,
         snprintf(locstr, sizeof(locstr), "%d: %s", p_rep->ScientistsLost, scientist_lost_reason);
         text = loctext_to_gtext(locstr);
 
-        if (LbTextStringWidth(text) > scilost_ln * (box->Width - 8 - MISSION_STATS_SECOND_COLUMN_X)) {
+        if (my_string_width(text) > scilost_ln * (box->Width - menu_ui_mul(8) - menu_ui_mul(MISSION_STATS_SECOND_COLUMN_X))) {
             // Cannot fit in expected num of lines - divide the text into
             // amount and reason, and print the latter small
             char *text2;
@@ -328,7 +328,7 @@ void draw_mission_stats_vals_dynamic(struct ScreenBox *box,
             text2[0] = '\0';
             text2++;
             draw_text_purple_list2(x, y, text, 0);
-            dx = LbTextStringWidth(text) + 4;
+            dx = my_string_width(text) + menu_ui_mul(4);
             lbFontPtr = small_med_font;
             dy = fheight - my_char_height('A'); // print at same level as previous test
             draw_text_purple_list2(x + dx, y + dy, text2, 0);
@@ -374,15 +374,16 @@ ubyte show_mission_stats(struct ScreenBox *box)
         }
     }
 
-    my_set_text_window(box->X + 4, box->Y + 4, box->Width - 8, box->Height - 8);
+    my_set_text_window(box->X + menu_ui_mul(4), box->Y + menu_ui_mul(4),
+      box->Width - menu_ui_mul(8), box->Height - menu_ui_mul(8));
 
     if ((p_rep->WeaponsResearched != 0) || (p_rep->ModsResearched != 0)) {
         short textw;
         research_ln += 1;
         textw = new_weapomn_mods_text_width(p_rep);
-        if (textw > box->Width - 8 - MISSION_STATS_SECOND_COLUMN_X)
+        if (textw > box->Width - menu_ui_mul(8) - menu_ui_mul(MISSION_STATS_SECOND_COLUMN_X))
             research_ln += 1;
-        if (textw > 2 * (box->Width - 8 - MISSION_STATS_SECOND_COLUMN_X) + 8)
+        if (textw > 2 * (box->Width - menu_ui_mul(8) - menu_ui_mul(MISSION_STATS_SECOND_COLUMN_X)) + menu_ui_mul(8))
             research_ln += 1;
     }
     if (p_rep->ScientistsLost > 0) {
@@ -391,7 +392,7 @@ ubyte show_mission_stats(struct ScreenBox *box)
         // use two lines for death reason only if we have unused space
         if (research_ln <= 2) {
             textw = scientists_died_text_width(p_rep);
-            if (textw > box->Width - 8 - MISSION_STATS_SECOND_COLUMN_X)
+            if (textw > box->Width - menu_ui_mul(8) - menu_ui_mul(MISSION_STATS_SECOND_COLUMN_X))
                 scilost_ln += 1;
         }
     }
@@ -419,10 +420,10 @@ void draw_mission_people_stats_names_column(struct ScreenBox *box,
     lbDisplay.DrawFlags = 0;
     lbFontPtr = med_font;
     fheight = my_char_height('A');
-    lnheight = fheight + 4;
+    lnheight = fheight + menu_ui_mul(4);
 
     // Row with names
-    x = 20;
+    x = menu_ui_mul(20);
     y = lnheight;
 
     draw_text_purple_list2(x, y, gui_strings[GSTR_MTR_PERSD_CIVIL], 0);
@@ -464,10 +465,10 @@ void draw_mission_people_stats_vals_column(struct ScreenBox *box,
     lbDisplay.DrawFlags = 0;
     lbFontPtr = med_font;
     fheight = my_char_height('A');
-    lnheight = fheight + 4;
+    lnheight = fheight + menu_ui_mul(4);
 
     // Row with values
-    x = PEOPLE_STATS_SECOND_COLUMN_X;
+    x = menu_ui_mul(PEOPLE_STATS_SECOND_COLUMN_X);
     y = lnheight;
     p_mistat = &mission_status[p_rep->BriefNo];
 
@@ -529,7 +530,7 @@ void draw_mission_mp_players_names_column(struct ScreenBox *box,
     lbDisplay.DrawFlags = 0;
     lbFontPtr = med_font;
     fheight = my_char_height('A');
-    lnheight = fheight + 4;
+    lnheight = fheight + menu_ui_mul(4);
 
     y = 2 * lnheight;
     used_num = 1;
@@ -539,8 +540,8 @@ void draw_mission_mp_players_names_column(struct ScreenBox *box,
         word_1C4856[k] = 0;
     }
 
-    x1 = 20;
-    x3 = 25;
+    x1 = menu_ui_mul(20);
+    x3 = menu_ui_mul(25);
     for (plyr = 0; plyr < PLAYERS_LIMIT; plyr++)
     {
         int textw;
@@ -558,7 +559,7 @@ void draw_mission_mp_players_names_column(struct ScreenBox *box,
         text = loctext_to_gtext(locstr);
         textw = my_string_width(text);
         draw_text_purple_list2(x1 - textw, y, text, 0);
-        x2 = 140 + 40 * (used_num - 1);
+        x2 = menu_ui_mul(140) + menu_ui_mul(40) * (used_num - 1);
         draw_text_purple_list2(x2 - textw, lnheight, text, 0);
         text = net_player_names[plyr];
         draw_text_purple_list2(x3, y, text, 0);
@@ -580,7 +581,7 @@ void draw_mission_mp_players_vals_column(struct ScreenBox *box,
     lbDisplay.DrawFlags = 0;
     lbFontPtr = med_font;
     fheight = my_char_height('A');
-    lnheight = fheight + 4;
+    lnheight = fheight + menu_ui_mul(4);
 
     y = 2 * lnheight;
     lbDisplay.DrawColour = 87;
@@ -594,7 +595,7 @@ void draw_mission_mp_players_vals_column(struct ScreenBox *box,
         if (net_player_names[i][0] == '\0')
             continue;
 
-        x = 140;
+        x = menu_ui_mul(140);
 
         plyr = (players[i].MyAgent[0]->U.UPerson.ComCur & 0x1C) >> 2;
         p_mistat = &mission_status[plyr];
@@ -611,7 +612,7 @@ void draw_mission_mp_players_vals_column(struct ScreenBox *box,
             draw_text_purple_list2(x - textw, y, text, 0);
             if (k == i)
                 lbDisplay.DrawFlags &= ~Lb_TEXT_ONE_COLOR;
-            x += 40;
+            x += menu_ui_mul(40);
         }
         lbDisplay.DrawFlags |= Lb_TEXT_ONE_COLOR;
 
@@ -623,9 +624,9 @@ void draw_mission_mp_players_vals_column(struct ScreenBox *box,
         k = net_player_teams[i];
         if (k != 0)
         {
-            x += 1;
+            x += menu_ui_mul(1);
             draw_text_purple_list2(x, y, "/", 0);
-            x += LbTextCharWidth('/') + 1;
+            x += my_char_width('/') + menu_ui_mul(1);
 
             snprintf(locstr, sizeof(locstr), "%d", word_1C4856[k]);
             text = loctext_to_gtext(locstr);
@@ -635,7 +636,7 @@ void draw_mission_mp_players_vals_column(struct ScreenBox *box,
         y += lnheight;
     }
 
-    x = 140;
+    x = menu_ui_mul(140);
     lbDisplay.DrawFlags |= Lb_TEXT_ONE_COLOR;
 
     for (i = 0; i != PLAYERS_LIMIT; i++)
@@ -653,7 +654,7 @@ void draw_mission_mp_players_vals_column(struct ScreenBox *box,
         text = loctext_to_gtext(locstr);
         textw = my_string_width(text);
         draw_text_purple_list2(x - textw, y, text, 0);
-        x += 40;
+        x += menu_ui_mul(40);
     }
     lbDisplay.DrawFlags &= ~Lb_TEXT_ONE_COLOR;
 }
@@ -664,7 +665,8 @@ ubyte show_mission_people_stats(struct ScreenBox *box)
 
     p_rep = &curr_report;
 
-    my_set_text_window(box->X + 4, box->Y + 4, box->Width - 8, box->Height - 8);
+    my_set_text_window(box->X + menu_ui_mul(4), box->Y + menu_ui_mul(4),
+      box->Width - menu_ui_mul(8), box->Height - menu_ui_mul(8));
 
     if ((box->Flags & GBxFlg_BkgndDrawn) == 0)
     {

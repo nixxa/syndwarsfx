@@ -60,6 +60,9 @@ int embanim_do_prev_frame(ubyte anislot);
  */
 TbPixel *embanim_type_get_output_buffer(ubyte anislot);
 
+/** Size of the opened animation frame, in pixels. */
+TbBool embanim_flic_dimensions(ubyte anislot, short *width, short *height);
+
 /** Clear output buffer of the animation at given slot.
  *
  * The animation must be opened, but its frame buffer

@@ -41,6 +41,12 @@ extern ushort my_font_flags;
 
 extern ubyte byte_197160;
 
+/** Integer scale of the 640x480 menu layout onto the current screen.
+ * Mission view stays at 1; its panels already size themselves.
+ */
+int menu_ui_scale(void);
+int menu_ui_mul(int design_px);
+
 u32 my_str_len(const char *t);
 int font_word_length(const char *text);
 

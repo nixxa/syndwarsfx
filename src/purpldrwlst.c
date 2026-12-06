@@ -318,18 +318,30 @@ static void draw_holo_sprite(struct DISprite *p_pdsprite)
     y = p_pdsprite->Y;
     p_spr = p_pdsprite->Sprite;
     lbDisplay.DrawColour = p_pdsprite->Colour;
-    if ((lbDisplay.DrawFlags & Lb_TEXT_ONE_COLOR) != 0)
-        LbSpriteDrawOneColour(x, y, p_spr, lbDisplay.DrawColour);
-    else
-        LbSpriteDraw(x, y, p_spr);
+    {
+        int units;
+
+        units = 16 * menu_ui_scale();
+        if ((lbDisplay.DrawFlags & Lb_TEXT_ONE_COLOR) != 0) {
+            if (units == 16)
+                LbSpriteDrawOneColour(x, y, p_spr, lbDisplay.DrawColour);
+            else
+                LbSpriteDrawResizedOneColour(x, y, units, p_spr, lbDisplay.DrawColour);
+        } else {
+            if (units == 16)
+                LbSpriteDraw(x, y, p_spr);
+            else
+                LbSpriteDrawResized(x, y, units, p_spr);
+        }
+    }
 
     if ((lbDisplay.DrawFlags & 0x8000) != 0)
     {
         short w, h;
         short shift_w, shift_h;
 
-        w = p_spr->SWidth;
-        h = p_spr->SHeight;
+        w = p_spr->SWidth * menu_ui_scale();
+        h = p_spr->SHeight * menu_ui_scale();
         shift_w = (w >> 1);
         shift_h = (h >> 1);
         screen_hotspot_add(x + shift_w, y + shift_h);
