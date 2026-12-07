@@ -1052,6 +1052,7 @@ void process_tank_stationary(struct Thing *p_vehicle)
         : : "a" (p_vehicle));
 }
 
+__attribute__((noinline))
 void process_tank(struct Thing *p_vehicle)
 {
     asm volatile ("call ASM_process_tank\n"
@@ -1060,10 +1061,38 @@ void process_tank(struct Thing *p_vehicle)
 
 void set_passengers_location(struct Thing *p_vehicle)
 {
+#if 0
     asm volatile ("call ASM_set_passengers_location\n"
         : : "a" (p_vehicle));
+#endif
+    ThingIdx pass;
+    int count;
+
+    /* Walk the passenger list and copy the vehicle position onto each one.
+     * The old routine read the vehicle from eax, which move_vehicle had
+     * already overwritten, so this faulted at vehicle+0x45. */
+    p_vehicle->Flag2 &= ~TgF2_Unkn2000;
+    pass = p_vehicle->U.UVehicle.PassengerHead;
+    count = 0;
+    while ((pass > 0) && (pass < THINGS_LIMIT) && (count < 0x19A)) {
+        struct Thing *p_pass;
+
+        p_pass = &things[pass];
+        p_pass->X = p_vehicle->X;
+        if (p_vehicle->SubType == SubTT_VEH_FLYING)
+            p_pass->Y = p_vehicle->Y >> 3;
+        else
+            p_pass->Y = p_vehicle->Y;
+        p_pass->Z = p_vehicle->Z;
+        if ((p_pass->Flag & TngF_SelectedAgent) != 0)
+            p_vehicle->Flag2 |= TgF2_Unkn2000;
+        pass = p_pass->U.UPerson.LinkPassenger;
+        count++;
+    }
 }
 
+/* Not inlined: the asm call destroys eax, and the next call still needs the vehicle. */
+__attribute__((noinline))
 void move_flying_vehicle(struct Thing *p_vehicle)
 {
     asm volatile ("call ASM_move_flying_vehicle\n"
@@ -1151,6 +1180,7 @@ void process_tank_turret(struct Thing *p_tank)
     p_turret->U.UMGun.AngleY = (p_turret->U.UMGun.AngleY + 2*LbFPMath_PI) & LbFPMath_AngleMask;
 }
 
+__attribute__((noinline))
 void process_ship(struct Thing *p_vehicle)
 {
     asm volatile ("call ASM_process_ship\n"
@@ -1169,6 +1199,7 @@ void process_mech(struct Thing *p_vehicle)
         : : "a" (p_vehicle));
 }
 
+__attribute__((noinline))
 void process_mech_unknown1(struct Thing *p_vehicle)
 {
     asm volatile ("call ASM_process_mech_unknown1\n"
@@ -1203,6 +1234,8 @@ void train_unkn_st18_func_2(struct Thing *p_vehicle)
         : : "a" (p_vehicle));
 }
 
+/* Not inlined: the asm call destroys eax, and set_passengers_location follows it. */
+__attribute__((noinline))
 void move_vehicle(struct Thing *p_vehicle)
 {
     asm volatile ("call ASM_move_vehicle\n"

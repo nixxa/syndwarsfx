@@ -67,13 +67,169 @@ void tnode_all_unlink_thing(ThingIdx thing)
     }
 }
 
+static void vehicle_leisure_shift(struct Thing *p_vehicle, TbBool set_bit1)
+{
+    short val;
+
+    val = (short)p_vehicle->U.UVehicle.LeisurePlace;
+    val >>= 1;
+    if (set_bit1)
+        val |= 2;
+    p_vehicle->U.UVehicle.LeisurePlace = (ushort)val;
+}
+
+static TbBool tnode_link_is_blocked(short target)
+{
+    struct TrafficNode *p_dest;
+
+    if (target >= 0)
+        return false;
+    p_dest = &game_traffic_nodes[-target];
+    return (p_dest->Flags & (TNdF_Unkn0800|TNdF_Unkn1000)) != 0;
+}
+
+static TbBool traffic_node_is_good(short target)
+{
+    struct TrafficNode *p_tnode;
+    int i;
+    int flagged;
+
+    if (target > 0)
+        return true;
+    if (target == 0)
+        return false;
+
+    p_tnode = &game_traffic_nodes[-target];
+    flagged = -1;
+    for (i = 0; i < 4; i++) {
+        if (p_tnode->UTraffic.Link[i] == 0)
+            continue;
+        if ((p_tnode->UTraffic.Flags[i] & 0x80) == 0)
+            return true;
+        flagged = i;
+    }
+    if (flagged < 0)
+        return false;
+
+    target = p_tnode->UTraffic.Link[flagged];
+    if (target > 0)
+        return true;
+    if (target == 0)
+        return false;
+
+    p_tnode = &game_traffic_nodes[-target];
+    for (i = 0; i < 4; i++) {
+        if (p_tnode->UTraffic.Link[i] == 0)
+            continue;
+        if ((p_tnode->UTraffic.Flags[i] & 0x80) == 0)
+            return true;
+    }
+    return false;
+}
+
+static TbBool dest_has_open_link(short target)
+{
+    struct TrafficNode *p_dest;
+    int i;
+
+    if (target > 0)
+        return true;
+    if (target == 0)
+        return false;
+    p_dest = &game_traffic_nodes[-target];
+    for (i = 0; i < 4; i++) {
+        if (p_dest->UTraffic.Link[i] == 0)
+            continue;
+        if ((p_dest->UTraffic.Flags[i] & 0x80) != 0)
+            continue;
+        return true;
+    }
+    return false;
+}
+
 short get_next_tnode(struct Thing *p_vehicle, struct TrafficNode *p_tnode)
 {
+#if 0
     short ret;
     asm volatile (
       "call ASM_get_next_tnode\n"
         : "=r" (ret) : "a" (p_vehicle), "d" (p_tnode));
     return ret;
+#endif
+    int i;
+    int count;
+    int last;
+    short place;
+
+    /* The old call left its result in eax and destroyed edx. The caller
+     * still read the traffic node from edx, so the next-link lookup
+     * faulted at address 0x7. */
+    count = 0;
+    last = 0;
+    for (i = 0; i < 4; i++) {
+        if (p_tnode->UTraffic.Link[i] == 0)
+            continue;
+        last = i;
+        count++;
+    }
+    if (count == 0)
+        return 0;
+    if (count == 1) {
+        p_vehicle->U.UVehicle.WorkPlace |= VWPFlg_Unkn0004;
+        vehicle_leisure_shift(p_vehicle,
+          (p_tnode->UTraffic.Flags[last] & 0x80) != 0);
+        return last;
+    }
+
+    for (i = 0; i < 8; i++) {
+        int pick;
+        short target;
+
+        pick = LbRandomAnyShort() & 3;
+        if (p_tnode->UTraffic.Link[pick] == 0)
+            continue;
+        target = p_tnode->UTraffic.Link[pick];
+        if (tnode_link_is_blocked(target))
+            continue;
+        if ((p_tnode->UTraffic.Flags[pick] & 0x80) == 0) {
+            vehicle_leisure_shift(p_vehicle, false);
+            return pick;
+        }
+        place = (short)p_vehicle->U.UVehicle.LeisurePlace;
+        if (place == 2) {
+            if (!dest_has_open_link(target))
+                continue;
+            vehicle_leisure_shift(p_vehicle, true);
+            return pick;
+        }
+        if (place == 3)
+            continue;
+        if (!traffic_node_is_good(target))
+            continue;
+        vehicle_leisure_shift(p_vehicle, true);
+        return pick;
+    }
+
+    for (i = 0; i < 4; i++) {
+        if (p_tnode->UTraffic.Link[i] == 0)
+            continue;
+        if ((p_tnode->UTraffic.Flags[i] & 0x80) != 0)
+            continue;
+        if (tnode_link_is_blocked(p_tnode->UTraffic.Link[i]))
+            continue;
+        vehicle_leisure_shift(p_vehicle, false);
+        return i;
+    }
+
+    for (i = 0; i < 4; i++) {
+        if (p_tnode->UTraffic.Link[i] == 0)
+            continue;
+        if ((p_tnode->UTraffic.Flags[i] & 0x80) == 0)
+            continue;
+        vehicle_leisure_shift(p_vehicle, true);
+        return i;
+    }
+    return 0;
 }
 
 void process_next_vnav_turn(struct Thing *p_vehicle)
