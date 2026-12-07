@@ -91,6 +91,11 @@ int LbSyncLog(const char *format, ...);
  */
 int LbDbgLog(const char *format, ...);
 
+/**
+ * Log message at trace severity level.
+ */
+int LbTraceLog(const char *format, ...);
+
 
 TbResult LbLog(struct TbLog *log, const char *fmt_str, va_list arg);
 TbResult LbLogSetPrefix(struct TbLog *log, const char *prefix);

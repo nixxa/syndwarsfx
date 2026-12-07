@@ -1226,6 +1226,82 @@ ubyte fix_single_objective(struct Objective *p_objectv, ushort objectv, const ch
     return ret;
 }
 
+void debug_log_mission_objectives(short missi, short single_ret, short final_ret)
+{
+    struct Mission *p_missi;
+    static short prev_single = 99;
+    static short prev_final = 99;
+    static ushort prev_missi;
+    static ushort prev_status[96];
+    ushort objectv;
+    int n;
+    int changed;
+    int level_key;
+
+    if ((missi <= 0) || (game_used_objectives == NULL))
+        return;
+
+    p_missi = &mission_list[missi];
+    changed = (missi != (short)prev_missi) || (single_ret != prev_single)
+      || (final_ret != prev_final);
+    objectv = p_missi->SuccessHead;
+    n = 0;
+    while ((objectv != 0) && (n < 96)) {
+        if (game_used_objectives[objectv].Status != prev_status[n])
+            changed = 1;
+        n++;
+        objectv = game_used_objectives[objectv].Next;
+    }
+    if (!changed && ((gameturn % 200) != 0))
+        return;
+
+    level_key = LEVEL_NUM_STRAIN(current_level);
+    LOGDBG("mission %d single=%d final=%d bank=%u map=%u level=%d key=%d head=%u",
+      (int)missi, (int)single_ret, (int)final_ret,
+      (unsigned)p_missi->BankTest, (unsigned)current_map,
+      (int)current_level, level_key, (unsigned)p_missi->SuccessHead);
+
+    if (!changed)
+        return;
+
+    prev_missi = missi;
+    prev_single = single_ret;
+    prev_final = final_ret;
+    objectv = p_missi->SuccessHead;
+    n = 0;
+    while ((objectv != 0) && (n < 96)) {
+        struct Objective *p_objectv;
+        const char *cmd;
+        const char *gate;
+        int alive;
+
+        p_objectv = &game_used_objectives[objectv];
+        if (p_objectv->Type < sizeof(objectv_defs) / sizeof(objectv_defs[0]))
+            cmd = objectv_defs[p_objectv->Type].CmdName;
+        else
+            cmd = "?";
+        if ((p_objectv->Level != level_key) || (p_objectv->Map != current_map))
+            gate = "skip";
+        else if (p_objectv->Pri > p_missi->BankTest)
+            gate = "later";
+        else if (p_objectv->Pri < p_missi->BankTest)
+            gate = "bank-done";
+        else
+            gate = "live";
+        alive = -1;
+        if ((p_objectv->Thing >= 0) && (p_objectv->Thing < PEOPLE_GROUPS_LIMIT))
+            alive = group_actions[p_objectv->Thing].Alive;
+        LOGDBG(" obj %u %s gate=%s cstatus=%u pri=%u map=%u lvl=%u flags=%u thing=%d arg=%u alive=%d",
+          (unsigned)objectv, cmd, gate, (unsigned)p_objectv->Status,
+          (unsigned)p_objectv->Pri, (unsigned)p_objectv->Map,
+          (unsigned)p_objectv->Level, (unsigned)p_objectv->Flags,
+          (int)p_objectv->Thing, (unsigned)p_objectv->Arg2, alive);
+        prev_status[n] = p_objectv->Status;
+        n++;
+        objectv = p_objectv->Next;
+    }
+}
+
 short test_objective(ushort objectv, ushort show_obj)
 {
     struct Objective *p_objectv;

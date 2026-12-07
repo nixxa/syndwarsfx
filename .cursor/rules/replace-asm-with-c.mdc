@@ -1,0 +1,32 @@
+---
+description: Replace ASM with C when fixing a bug or changing logic
+alwaysApply: true
+---
+
+# Replace ASM with C
+
+When a bug fix or behavior change touches hand-written assembly, implement that behavior in C and stop calling the ASM routine. Do not keep the fix inside `asm volatile` constraints or by editing the `.s` routine.
+
+This includes `asm volatile ("call ASM_...")` wrappers and the `ASM_*` bodies they call. GCC drops stores and return values around these calls because the constraints do not describe the registers and memory the routine actually uses.
+
+Leave ASM that the change does not need to modify.
+
+```c
+/* ❌ BAD — patch the constraint and keep calling ASM */
+void person_run_away(struct Thing *p_person)
+{
+    ulong unused;
+    asm volatile ("call ASM_person_run_away\n"
+        : "=a" (unused) : "0" (p_person) : "memory");
+}
+
+/* ✅ GOOD — C is the live code; the old call stays only as a disabled reference */
+void person_run_away(struct Thing *p_person)
+{
+#if 0
+    asm volatile ("call ASM_person_run_away\n"
+        : : "a" (p_person));
+#endif
+    /* equivalent C */
+}
+```

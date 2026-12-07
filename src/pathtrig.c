@@ -22,6 +22,7 @@
 #include "bfmath.h"
 #include "bfmemory.h"
 #include <assert.h>
+#include <stdio.h>
 #include <string.h>
 #include <limits.h>
 #include <stdlib.h>
@@ -322,10 +323,16 @@ int triangle_find8(TrFineCoord pt_x, TrFineCoord pt_y)
 
 int triangle_findSE8(int x, int y)
 {
+#if 0
     int ret;
     asm volatile ("call ASM_triangle_findSE8\n"
         : "=r" (ret) : "a" (x), "d" (y));
     return ret;
+#endif
+    /* The assembly returns the triangle id in eax. The old "=r" result
+       was left in another register, and pathfinding indexed off the end
+       of the triangle array. The C finder is the same search. */
+    return triangle_find8(x, y);
 }
 
 void make_edge(int x1, int y1, int x2, int y2)
@@ -530,7 +537,17 @@ void path_init8_unkn3(struct Path *p_path, int ax8, int ay8, int bx8, int by8, i
     tree_By8 = by8;
     tree_routelen = -1;
 
+    {
+        char note[120];
+
+        snprintf(note, sizeof(note), "path (%d,%d) -> (%d,%d)",
+            ax8, ay8, bx8, by8);
+        crash_note(note);
+    }
+
     tree_triA = triangle_findSE8(ax8, ay8);
+    if (tree_triA < 0 || tree_triA >= triangulation[0].ix_Triangles)
+        tree_triA = -1;
     if (tree_triA != -1) {
         struct TrTriangle *p_tri;
 
@@ -541,6 +558,8 @@ void path_init8_unkn3(struct Path *p_path, int ax8, int ay8, int bx8, int by8, i
     }
 
     tree_triB = triangle_findSE8(bx8, by8);
+    if (tree_triB < 0 || tree_triB >= triangulation[0].ix_Triangles)
+        tree_triB = -1;
     if (tree_triB != -1) {
         struct TrTriangle *p_tri;
 

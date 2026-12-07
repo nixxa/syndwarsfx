@@ -158,6 +158,9 @@ TbBool objective_target_is_object(struct Objective *p_objectv);
 TbBool objective_target_is_any_thing(struct Objective *p_objectv);
 
 short test_objective(ushort objectv, ushort show_obj);
+
+/** Log the success-chain objectives when their state or the mission result changes. */
+void debug_log_mission_objectives(short missi, short single_ret, short final_ret);
 ubyte group_not_seen(ushort group);
 
 /** Checks if given thing is within circle defined by parameters.

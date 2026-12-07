@@ -1,6 +1,10 @@
 #include <SDL.h>
 #include <getopt.h>
 #include <stdlib.h>
+#include <signal.h>
+#include <string.h>
+#include <unistd.h>
+#include <fcntl.h>
 
 #include "bfmemory.h"
 #include "bffile.h"
@@ -49,7 +53,10 @@ enum ConfigCmd {
     ConfCmd_ResFMVVidHi,
     ConfCmd_ResFMVidLo,
     ConfCmd_MouseCapture,
+    ConfCmd_LogLevel,
 };
+
+int sw_log_level = SWLOG_INFO;
 
 const struct TbNamedEnum conf_file_cmnds[] = {
   {"CD",		ConfCmd_CD},
@@ -68,7 +75,17 @@ const struct TbNamedEnum conf_file_cmnds[] = {
   {"ResFMVVidHi",ConfCmd_ResFMVVidHi},
   {"ResFMVidLo",ConfCmd_ResFMVidLo},
   {"MouseCapture",ConfCmd_MouseCapture},
+  {"LogLevel",	ConfCmd_LogLevel},
   {NULL,		0},
+};
+
+const struct TbNamedEnum conf_file_log_levels[] = {
+  {"ERROR", SWLOG_ERROR},
+  {"WARN",  SWLOG_WARN},
+  {"INFO",  SWLOG_INFO},
+  {"DEBUG", SWLOG_DEBUG},
+  {"TRACE", SWLOG_TRACE},
+  {NULL,    0},
 };
 
 const struct TbNamedEnum conf_file_disk_inst_lev[] = {
@@ -173,10 +190,105 @@ static TbBool setup_log(void)
         printf("Execution log setup failed\n");
         return false;
     }
+    crash_log_install();
 
     LbSyncLog("Application: "PACKAGE" ver "VERSION" (%s release)\n", rel_kind);
 
     return true;
+}
+
+#define CRASH_NOTES 16
+#define CRASH_NOTE_LEN 120
+
+static char crash_notes[CRASH_NOTES][CRASH_NOTE_LEN];
+static volatile sig_atomic_t crash_note_pos;
+
+void crash_note(const char *text)
+{
+    int slot;
+    int i;
+
+    slot = (int)crash_note_pos % CRASH_NOTES;
+    if (slot < 0)
+        slot = 0;
+    for (i = 0; i < CRASH_NOTE_LEN - 1 && text[i] != '\0'; i++)
+        crash_notes[slot][i] = text[i];
+    crash_notes[slot][i] = '\0';
+    crash_note_pos = slot + 1;
+}
+
+static void crash_write(int fd, const char *text)
+{
+    const char *end;
+
+    for (end = text; *end != '\0'; end++)
+        ;
+    if (fd >= 0)
+        write(fd, text, (size_t)(end - text));
+    write(STDERR_FILENO, text, (size_t)(end - text));
+}
+
+static void crash_write_hex(int fd, unsigned long value)
+{
+    char buf[2 + sizeof(value) * 2 + 1];
+    int n;
+    int i;
+
+    n = (int)(sizeof(value) * 2);
+    buf[0] = '0';
+    buf[1] = 'x';
+    for (i = n - 1; i >= 0; i--) {
+        buf[2 + i] = "0123456789abcdef"[value & 0xf];
+        value >>= 4;
+    }
+    buf[2 + n] = '\0';
+    crash_write(fd, buf);
+}
+
+static void crash_handler(int sig, siginfo_t *info, void *uctx)
+{
+    int fd;
+    int i;
+    int count;
+    int pos;
+
+    (void)uctx;
+    fd = open("error.log", O_WRONLY | O_CREAT | O_APPEND, 0644);
+    crash_write(fd, "\nCRASH signal=");
+    crash_write(fd, sig == SIGSEGV ? "SIGSEGV" : "SIGBUS");
+    crash_write(fd, " addr=");
+    crash_write_hex(fd, info != NULL ? (unsigned long)info->si_addr : 0);
+    crash_write(fd, "\nLast notes:\n");
+    count = (int)crash_note_pos;
+    if (count > CRASH_NOTES)
+        count = CRASH_NOTES;
+    pos = (int)crash_note_pos - count;
+    for (i = 0; i < count; i++) {
+        int slot;
+
+        slot = (pos + i) % CRASH_NOTES;
+        if (slot < 0)
+            continue;
+        crash_write(fd, crash_notes[slot]);
+        crash_write(fd, "\n");
+    }
+    if (fd >= 0) {
+        fsync(fd);
+        close(fd);
+    }
+    signal(sig, SIG_DFL);
+    raise(sig);
+}
+
+void crash_log_install(void)
+{
+    struct sigaction act;
+
+    memset(&act, 0, sizeof(act));
+    act.sa_sigaction = crash_handler;
+    act.sa_flags = SA_SIGINFO;
+    sigaction(SIGSEGV, &act, NULL);
+    sigaction(SIGBUS, &act, NULL);
 }
 
 static void reset_log(void)
@@ -552,6 +664,14 @@ void read_conf_file(void)
             }
             conf_mouse_capture = i;
             CONFDBGLOG("Mouse capture '%s'", LbNamedEnumGetName(conf_file_mouse_capture, i));
+            break;
+        case ConfCmd_LogLevel:
+            i = LbIniValueGetNamedEnum(&parser, conf_file_log_levels);
+            if (i < SWLOG_ERROR) {
+                CONFWRNLOG("Couldn't recognize \"%s\" command parameter.", COMMAND_TEXT(cmd_num));
+                break;
+            }
+            sw_log_level = i;
             break;
         case 0: // comment
             break;

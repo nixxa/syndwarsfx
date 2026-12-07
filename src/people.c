@@ -26,6 +26,7 @@
 #include "bfutility.h"
 #include "ssampply.h"
 #include <assert.h>
+#include <stdio.h>
 #include <stdlib.h>
 
 #include "engincam.h"
@@ -2549,14 +2550,32 @@ void person_init_pickup(struct Thing *p_person, ThingIdx item)
 
 void check_weapon(struct Thing *p_person, int range)
 {
+#if 0
     asm volatile ("call ASM_check_weapon\n"
         : : "a" (p_person), "d" (range));
+#endif
+    if (p_person->State == PerSt_PERSON_BURNING)
+        return;
+    if (p_person->U.UPerson.CurrentWeapon != WEP_NULL)
+        return;
+    choose_best_weapon_for_range(p_person, range);
+    if (p_person->U.UPerson.CurrentWeapon == WEP_NULL)
+        return;
+    set_person_anim_mode(p_person, gun_out_anim(p_person, 0));
 }
 
 void get_weapon_out(struct Thing *p_person)
 {
+#if 0
     asm volatile ("call ASM_get_weapon_out\n"
         : : "a" (p_person));
+#endif
+    if (p_person->U.UPerson.CurrentWeapon != WEP_NULL)
+        return;
+    choose_best_weapon_for_range(p_person, 1280);
+    if (p_person->U.UPerson.CurrentWeapon == WEP_NULL)
+        return;
+    set_person_anim_mode(p_person, gun_out_anim(p_person, 0));
 }
 
 #define CMD_CONDITION_CONTINUE 0xFFFF
@@ -2780,6 +2799,17 @@ StateChRes person_init_go_to_person(struct Thing *p_person, short target,
 StateChRes person_init_kill_person(struct Thing *p_person, short targetng)
 {
     int weapon_range;
+    char note[120];
+
+    if ((p_person->State == PerSt_KILL_PERSON) && (p_person->GotoThingIndex == targetng))
+        return StCh_ACCEPTED;
+
+    snprintf(note, sizeof(note),
+        "kill thing=%d target=%d state=%d wep=%d",
+        (int)p_person->ThingOffset, (int)targetng, (int)p_person->State,
+        (int)p_person->U.UPerson.CurrentWeapon);
+    crash_note(note);
+    LOGSYNC_F("%s", note);
 
     p_person->Flag2 &= ~TgF2_IgnoreEnemies;
     p_person->GotoThingIndex = targetng;
@@ -5307,10 +5337,67 @@ void thing_shoot_at_point(struct Thing *p_thing, short x, short y, short z, uint
     }
 }
 
+static TbBool agent_can_join_group(struct Thing *p_agent, struct Thing *p_leader)
+{
+    if ((p_agent == NULL) || (p_agent == p_leader))
+        return false;
+    if (p_agent->Type != TT_PERSON)
+        return false;
+    if ((p_agent->Flag & TngF_Destroyed) != 0)
+        return false;
+    if ((p_agent->Flag2 & TgF2_Unkn10000000) != 0)
+        return false;
+    if ((p_agent->State == PerSt_PROTECT_PERSON)
+      || (p_agent->State == PerSt_PERSON_BURNING)
+      || (p_agent->State == PerSt_DIEING))
+        return false;
+    return true;
+}
+
+static void make_agent_protect(struct Thing *p_agent, struct Thing *p_leader)
+{
+    p_agent->State = PerSt_PROTECT_PERSON;
+    p_agent->U.UPerson.ComTimer = -1;
+    p_agent->Owner = p_leader->ThingOffset;
+    p_agent->GotoThingIndex = p_leader->ThingOffset;
+    person_protect_update_follow_distance(p_agent, p_leader->ThingOffset);
+    p_agent->U.UPerson.Timer2 = 50;
+    p_agent->U.UPerson.StartTimer2 = 50;
+    p_agent->Timer1 = 48;
+    p_agent->StartTimer1 = 48;
+    p_agent->SubState = 0;
+    remove_path(p_agent);
+}
+
+static void release_agent_from_group(struct Thing *p_agent)
+{
+    p_agent->State = PerSt_NONE;
+    p_agent->Owner = 0;
+    p_agent->GotoThingIndex = 0;
+    p_agent->U.UPerson.ComTimer = -1;
+    p_agent->Flag2 &= ~TgF2_Unkn10000000;
+    remove_path(p_agent);
+}
+
 void call_protect(struct Thing *p_thing, ushort plyr)
 {
+#if 0
     asm volatile ("call ASM_call_protect\n"
         : : "a" (p_thing), "d" (plyr));
+#endif
+    PlayerInfo *p_player;
+    int i;
+
+    p_player = &players[plyr];
+    for (i = 0; i < playable_agents; i++)
+    {
+        struct Thing *p_agent;
+
+        p_agent = p_player->MyAgent[i];
+        if (!agent_can_join_group(p_agent, p_thing))
+            continue;
+        make_agent_protect(p_agent, p_thing);
+    }
 }
 
 void call_protect_specific(struct Thing *p_person_client, struct Thing *p_protector)
@@ -5330,8 +5417,34 @@ ushort count_protect(struct Thing *p_thing, ushort plyr)
 
 void call_unprotect(struct Thing *p_thing, ushort plyr, ubyte flag)
 {
+#if 0
     asm volatile ("call ASM_call_unprotect\n"
         : : "a" (p_thing), "d" (plyr), "b" (flag));
+#endif
+    PlayerInfo *p_player;
+    int i;
+
+    if (flag == 2)
+    {
+        if (p_thing->State == PerSt_PROTECT_PERSON)
+            release_agent_from_group(p_thing);
+        return;
+    }
+
+    p_player = &players[plyr];
+    for (i = 0; i < playable_agents; i++)
+    {
+        struct Thing *p_agent;
+
+        p_agent = p_player->MyAgent[i];
+        if ((p_agent == NULL) || (p_agent->Type != TT_PERSON))
+            continue;
+        if (p_agent->State != PerSt_PROTECT_PERSON)
+            continue;
+        if ((p_agent->Flag & TngF_Destroyed) != 0)
+            continue;
+        release_agent_from_group(p_agent);
+    }
 }
 
 TbBool weapon_can_target_enemy_thing(WeaponType wtype)
@@ -6144,10 +6257,43 @@ void process_wander(struct Thing *p_person)
         : : "a" (p_person));
 }
 
+short person_move(struct Thing *p_person);
+
 void person_recoil(struct Thing *p_person)
 {
+#if 0
     asm volatile ("call ASM_person_recoil\n"
         : : "a" (p_person));
+#endif
+    int dir;
+    int old_vx, old_vz;
+    short old_speed;
+
+    if (p_person->U.UPerson.RecoilTimer > 0)
+        p_person->U.UPerson.RecoilTimer--;
+
+    if (p_person->U.UPerson.RecoilTimer == 0) {
+        p_person->Flag &= ~TngF_WepRecoil;
+        if (p_person->U.UPerson.OldAnimMode != p_person->U.UPerson.AnimMode)
+            set_person_anim_mode(p_person, p_person->U.UPerson.OldAnimMode);
+        remove_path(p_person);
+        p_person->U.UPerson.ComTimer = -1;
+        return;
+    }
+
+    dir = ((int)p_person->U.UPerson.RecoilDir << 3) & 0x7FF;
+    old_vx = p_person->VX;
+    old_vz = p_person->VZ;
+    old_speed = p_person->Speed;
+    p_person->Speed = 512;
+    p_person->VX = lbSinTable[dir] >> 8;
+    p_person->VZ = lbSinTable[(dir + LbFPMath_PI / 2) & 0x7FF] >> 8;
+    person_move(p_person);
+    if ((p_person->Flag & TngF_Destroyed) == 0) {
+        p_person->VX = old_vx;
+        p_person->VZ = old_vz;
+        p_person->Speed = old_speed;
+    }
 }
 
 void calc_lighting(struct Thing *p_person)
@@ -6158,8 +6304,12 @@ void calc_lighting(struct Thing *p_person)
 
 void process_persuaded(struct Thing *p_person)
 {
+    ulong unused;
+
+    /* The routine returns in eax. An input-only constraint lets the
+       compiler reuse that register for the person pointer. */
     asm volatile ("call ASM_process_persuaded\n"
-        : : "a" (p_person));
+        : "=a" (unused) : "0" (p_person) : "memory");
 }
 
 void process_danger(struct Thing *p_person)
@@ -6624,8 +6774,12 @@ void person_get_item(struct Thing *p_person)
 
 void person_run_away(struct Thing *p_person)
 {
+    ulong unused;
+
+    /* The routine returns in eax. The following lighting call was
+       using that leftover value as the person pointer. */
     asm volatile ("call ASM_person_run_away\n"
-        : : "a" (p_person));
+        : "=a" (unused) : "0" (p_person) : "memory");
 }
 
 void person_becomes_persuaded(struct Thing *p_person, ushort energy)
@@ -7222,6 +7376,128 @@ void set_thing_height_on_ground_mesh(struct Thing *p_person, int x, int z)
     move_mapwho(p_person, x, MAPCOORD_TO_PRCCOORD(new_alt, 0), z);
 }
 
+/* One displayed leg frame. dist is precise units (256 = one map unit). */
+static int walk_step_length(int dx, int dz)
+{
+    unsigned long long v;
+    unsigned long long bit;
+    unsigned long long r;
+
+    v = (unsigned long long)((long long)dx * dx + (long long)dz * dz);
+    r = 0;
+    bit = 1ULL << 62;
+    while (bit > v)
+        bit >>= 2;
+    while (bit != 0) {
+        if (v >= r + bit) {
+            v -= r + bit;
+            r = (r >> 1) + bit;
+        } else {
+            r >>= 1;
+        }
+        bit >>= 2;
+    }
+    return (int)r;
+}
+
+static TbBool person_walk_anim(ubyte anim)
+{
+    return anim == ANIM_PERS_IDLE
+      || anim == ANIM_PERS_WEPLIGHT_IDLE
+      || anim == ANIM_PERS_WEPHEAVY_IDLE;
+}
+
+/* Log each walk-cycle frame for player agents, with the distance covered
+ * while that frame was on screen. A short dist against a normal step is a
+ * frame that played without the agent moving. */
+static void log_agent_walk_step(struct Thing *p_person)
+{
+    struct WalkStep {
+        TbBool used;
+        ThingIdx thing;
+        GameTurn turn;
+        ushort frame;
+        ubyte anim;
+        int x;
+        int z;
+        int turns;
+        short speed;
+        int vx;
+        int vz;
+    };
+    static struct WalkStep steps[4];
+    struct WalkStep *slot;
+    int i;
+    int dx;
+    int dz;
+    int dist;
+
+    if ((p_person->Flag & TngF_PlayerAgent) == 0)
+        return;
+    if ((p_person->Flag & (TngF_InVehicle|TngF_Destroyed)) != 0)
+        return;
+    if (!person_walk_anim(p_person->U.UPerson.AnimMode))
+        return;
+
+    slot = NULL;
+    for (i = 0; i < 4; i++) {
+        if (steps[i].used && steps[i].thing == p_person->ThingOffset) {
+            slot = &steps[i];
+            break;
+        }
+        if (!steps[i].used && slot == NULL)
+            slot = &steps[i];
+    }
+    if (slot == NULL)
+        slot = &steps[0];
+
+    if (!slot->used || slot->thing != p_person->ThingOffset
+      || slot->turn + 1 != gameturn) {
+        slot->used = true;
+        slot->thing = p_person->ThingOffset;
+        slot->turn = gameturn;
+        slot->frame = p_person->Frame;
+        slot->anim = p_person->U.UPerson.AnimMode;
+        slot->x = p_person->X;
+        slot->z = p_person->Z;
+        slot->turns = 1;
+        slot->speed = p_person->Speed;
+        slot->vx = p_person->VX;
+        slot->vz = p_person->VZ;
+        return;
+    }
+
+    if (slot->frame == (ushort)p_person->Frame
+      && slot->anim == p_person->U.UPerson.AnimMode) {
+        slot->turn = gameturn;
+        slot->turns++;
+        slot->speed = p_person->Speed;
+        slot->vx = p_person->VX;
+        slot->vz = p_person->VZ;
+        return;
+    }
+
+    dx = p_person->X - slot->x;
+    dz = p_person->Z - slot->z;
+    dist = walk_step_length(dx, dz);
+    LOGTRACE("walk step thing=%d state=%d anim=%d frame %u->%u turns=%d dist=%d map=%d dx=%d dz=%d speed=%d vx=%d vz=%d timer=%d/%d",
+      (int)p_person->ThingOffset, (int)p_person->State,
+      (int)slot->anim, (unsigned)slot->frame, (unsigned)p_person->Frame,
+      slot->turns, dist, dist >> 8, dx, dz,
+      (int)slot->speed, slot->vx, slot->vz,
+      (int)p_person->Timer1, (int)p_person->StartTimer1);
+
+    slot->turn = gameturn;
+    slot->frame = p_person->Frame;
+    slot->anim = p_person->U.UPerson.AnimMode;
+    slot->x = p_person->X;
+    slot->z = p_person->Z;
+    slot->turns = 1;
+    slot->speed = p_person->Speed;
+    slot->vx = p_person->VX;
+    slot->vz = p_person->VZ;
+}
+
 short person_move(struct Thing *p_person)
 {
     int speed_x, speed_z;
@@ -7229,6 +7505,7 @@ short person_move(struct Thing *p_person)
     short colvect;
     short retry;
 
+    log_agent_walk_step(p_person);
     word_1AA390 = 0;
     if (((gameturn + 32 * p_person->ThingOffset) & 0x7F) == 0) {
         process_random_speech(p_person, 0);

@@ -82,6 +82,20 @@ int LbDbgLog(const char *format, ...)
     return result;
 }
 
+int LbTraceLog(const char *format, ...)
+{
+    va_list val;
+    int result;
+
+    if (!error_log_initialised)
+        return Lb_FAIL;
+    LbLogSetPrefix(&error_log, "Trace: ");
+    va_start(val, format);
+    result = LbLog(&error_log, format, val);
+    va_end(val);
+    return result;
+}
+
 TbResult LbErrorLogSetup(const char *directory, const char *filename, ubyte flag)
 {
     const char *fixed_fname;

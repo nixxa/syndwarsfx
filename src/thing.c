@@ -1665,8 +1665,41 @@ short get_new_sthing(void)
 
 void remove_sthing(short tngno)
 {
+#if 0
     asm volatile ("call ASM_remove_sthing\n"
         : : "a" (tngno));
+#endif
+    struct SimpleThing *p_sthing;
+    ThingIdx child, parent, empty;
+
+    /* Slots are negative indexes into sthings[]. The old routine read the
+     * word after sthings_used as the free-list head; that word is now the
+     * low half of the sthings pointer, so the free-list update walked off
+     * the array. */
+    if ((tngno >= 0) || (tngno < -STHINGS_LIMIT))
+        return;
+
+    p_sthing = &sthings[tngno];
+    child = p_sthing->LinkChild;
+    parent = p_sthing->LinkParent;
+    p_sthing->Type = 0;
+
+    if ((child < 0) && (child >= -STHINGS_LIMIT))
+        sthings[child].LinkParent = parent;
+
+    if (tngno == sthings_used_head)
+        sthings_used_head = child;
+    else if ((parent < 0) && (parent >= -STHINGS_LIMIT))
+        sthings[parent].LinkChild = child;
+
+    empty = sthings_empty_head;
+    p_sthing->LinkParent = 0;
+    p_sthing->LinkChild = empty;
+    if ((empty < 0) && (empty >= -STHINGS_LIMIT))
+        sthings[empty].LinkParent = tngno;
+    sthings_empty_head = tngno;
+    if (sthings_used > 0)
+        sthings_used--;
 }
 
 short add_static(int x, int y, int z, ushort frame, int timer)

@@ -26,25 +26,53 @@ extern "C" {
 #endif
 /******************************************************************************/
 
+/** Increasing verbosity. A message is written when its level is at or below sw_log_level. */
+enum SwLogLevel {
+    SWLOG_ERROR = 1,
+    SWLOG_WARN  = 2,
+    SWLOG_INFO  = 3,
+    SWLOG_DEBUG = 4,
+    SWLOG_TRACE = 5,
+};
+
+/** Current threshold. Defaults to SWLOG_INFO. */
+extern int sw_log_level;
+
 /** Macro for logging messages of error severity within this module. */
-#define LOGERR(format,args...) LbErrorLog("SWFX: %s: " format "\n", __func__ , ## args)
+#define LOGERR(format,args...) do { if (SWLOG_ERROR <= sw_log_level) \
+    LbErrorLog("SWFX: %s: " format "\n", __func__ , ## args); } while (0)
 
 /** Macro for logging messages of warning severity within this module. */
-#define LOGWARN(format,args...) LbWarnLog("SWFX: %s: " format "\n", __func__ , ## args)
+#define LOGWARN(format,args...) do { if (SWLOG_WARN <= sw_log_level) \
+    LbWarnLog("SWFX: %s: " format "\n", __func__ , ## args); } while (0)
 
-/** Macro for logging sync messages, but forced - print pressure equals errors. */
-#define LOGSYNC_F(format,args...) LbSyncLog("SWFX: %s: " format "\n", __func__ , ## args)
+/** Macro for logging messages at information severity. */
+#define LOGSYNC_F(format,args...) do { if (SWLOG_INFO <= sw_log_level) \
+    LbSyncLog("SWFX: %s: " format "\n", __func__ , ## args); } while (0)
+
+/** Macro for per-step movement traces. Hidden unless the level is TRACE. */
+#define LOGTRACE(format,args...) do { if (SWLOG_TRACE <= sw_log_level) \
+    LbTraceLog("SWFX: %s: " format "\n", __func__ , ## args); } while (0)
+
+/** Written when sw_log_level is DEBUG or TRACE. */
+#define LOGDBG(format,args...) do { if (SWLOG_DEBUG <= sw_log_level) \
+    LbDbgLog("SWFX: %s: " format "\n", __func__ , ## args); } while (0)
 
 #ifdef DEBUG
-#define LOGSYNC(format,args...) LbSyncLog("SWFX: %s: " format "\n", __func__ , ## args)
-#define LOGDBG(format,args...) LbDbgLog("SWFX: %s: " format "\n", __func__ , ## args)
+#define LOGSYNC(format,args...) do { if (SWLOG_INFO <= sw_log_level) \
+    LbSyncLog("SWFX: %s: " format "\n", __func__ , ## args); } while (0)
 #else
 #define LOGSYNC(format,args...)
-#define LOGDBG(format,args...)
 #endif
 
 /** Macro for messages which are only for developers and disabled in normal builds. */
 #define LOGNO(format,args...)
+
+/** Remember a short line. A crash writes the recent lines to error.log. */
+void crash_note(const char *text);
+
+/** Install the handler that appends the crash site to error.log. */
+void crash_log_install(void);
 
 /******************************************************************************/
 #ifdef __cplusplus

@@ -2242,10 +2242,106 @@ void compound_mission_immediate_start_next(void)
 
 short test_single_mission(short missi)
 {
+#if 0
     short ret;
+    /* The result comes back in eax. "=r" let the caller read edx, which
+     * still holds next_mission, so the mission was marked complete at once. */
     asm volatile ("call ASM_test_single_mission\n"
         : "=r" (ret) : "a" (missi));
     return ret;
+#endif
+    struct Mission *p_missi;
+    int level_key;
+    ushort objectv;
+    int n;
+    int considered, completed;
+    int neg_hits;
+    int bank_tested, bank_met;
+    int pri3_pos, pri3_nonpos;
+
+    if ((missi <= 0) || (game_used_objectives == NULL))
+        return 0;
+
+    p_missi = &mission_list[missi];
+    level_key = (int)((current_level - 1) % 15) + 1;
+    considered = 0;
+    completed = 0;
+    neg_hits = 0;
+    bank_tested = 0;
+    bank_met = 0;
+
+    objectv = p_missi->SuccessHead;
+    for (n = 0; (objectv != 0) && (n < 100); n++) {
+        struct Objective *p_obj;
+        ushort next;
+        short objret;
+
+        p_obj = &game_used_objectives[objectv];
+        next = p_obj->Next;
+        if (((int)p_obj->Level == level_key) && ((ushort)p_obj->Map == current_map)) {
+            if (p_obj->Pri != p_missi->BankTest) {
+                if (p_obj->Pri < p_missi->BankTest)
+                    completed++;
+                considered++;
+            } else {
+                bank_tested++;
+                objret = test_objective(objectv, 1);
+                considered++;
+                if (objret < 0)
+                    neg_hits++;
+                else if (objret > 0) {
+                    bank_met++;
+                    completed++;
+                }
+            }
+        }
+        objectv = next;
+    }
+
+    if ((bank_tested > 0) && (bank_tested == bank_met))
+        p_missi->BankTest++;
+
+    if ((considered > 0) && (considered == completed))
+        return 1;
+
+    pri3_pos = 0;
+    pri3_nonpos = 0;
+    objectv = p_missi->FailHead;
+    for (n = 0; (objectv != 0) && (n < 90); n++) {
+        struct Objective *p_obj;
+        ushort next;
+        ushort show_obj;
+        short objret;
+
+        p_obj = &game_used_objectives[objectv];
+        next = p_obj->Next;
+        if (((int)p_obj->Level != level_key) || ((ushort)p_obj->Map != current_map)) {
+            objectv = next;
+            continue;
+        }
+
+        show_obj = (byte_1C844F && (lbShift & KMod_SHIFT)) ? 1 : 0;
+        objret = test_objective(objectv, show_obj);
+        p_obj->Status = 0;
+        if (p_obj->Pri == 3) {
+            if (objret > 0)
+                pri3_pos++;
+            else
+                pri3_nonpos++;
+        } else if (objret > 0) {
+            if (p_obj->ObjText != 0)
+                ingame.fld_unkCB5 = p_obj->ObjText;
+            neg_hits++;
+            break;
+        }
+        objectv = next;
+    }
+
+    if ((pri3_pos != 0) && (pri3_nonpos == 0))
+        return -1;
+    if (neg_hits != 0)
+        return -1;
+    return 0;
 }
 
 void post_process_blips(void)
@@ -2260,8 +2356,11 @@ short test_missions(ubyte flag)
     short missi;
     short res;
 
-    if (flag == 0 && ingame.TrackThing)
+    if (flag == 0 && ingame.TrackThing) {
+        if ((gameturn % 200) == 0)
+            LOGDBG("mission check skipped while TrackThing=%d", (int)ingame.TrackThing);
         return 0;
+    }
 
     if (mission_open[1] == 0)
         mission_open[1] = ingame.CurrentMission;
@@ -2322,19 +2421,23 @@ short test_missions(ubyte flag)
             }
         }
     }
-    if (res > 0)
     {
-        mission_state[mslot] = MResol_COMPLETED;
-        return 1;
+        short final;
+
+        if (res > 0) {
+            mission_state[mslot] = MResol_COMPLETED;
+            final = 1;
+        } else if (res < 0) {
+            mission_state[mslot] = MResol_FAILED;
+            screen_objective_text_set_failed();
+            final = -1;
+        } else {
+            post_process_blips();
+            final = 0;
+        }
+        debug_log_mission_objectives(missi, res, final);
+        return final;
     }
-    if (res < 0)
-    {
-        mission_state[mslot] = MResol_FAILED;
-        screen_objective_text_set_failed();
-        return -1;
-    }
-    post_process_blips();
-    return 0;
 }
 
 void create_tables_file_from_fade(void)
@@ -5945,9 +6048,10 @@ void input_mission_concluded(void)
 {
     if (is_key_pressed(KC_RETURN, KMod_DONTCARE) ||
       is_key_pressed(KC_SPACE, KMod_DONTCARE) ||
-      is_key_pressed(KC_ESCAPE, KMod_NONE))
+      is_key_pressed(KC_ESCAPE, KMod_DONTCARE))
     {
-        if (ingame.MissionStatus != ObvStatu_MissTmp_FAILED || is_key_pressed(KC_ESCAPE, KMod_NONE))
+        /* Fire is Left Control, so Escape is often pressed with a modifier held. */
+        if (ingame.MissionStatus != ObvStatu_MissTmp_FAILED || is_key_pressed(KC_ESCAPE, KMod_DONTCARE))
         {
           clear_key_pressed(KC_ESCAPE);
           clear_key_pressed(KC_SPACE);
