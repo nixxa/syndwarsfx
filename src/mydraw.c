@@ -50,8 +50,11 @@ int menu_ui_scale(void)
     if (ingame.DisplayMode != DpM_PURPLEMNU)
         return 1;
 
-    sw = lbDisplay.GraphicsWindowWidth;
-    sh = lbDisplay.GraphicsWindowHeight;
+    /* Use the full screen, not the current clip window. City markers and
+     * other map drawing run while the clip is the panel, and that panel is
+     * smaller than 640x480 so a window-based scale collapses to 1. */
+    sw = lbDisplay.GraphicsScreenWidth;
+    sh = lbDisplay.GraphicsScreenHeight;
     if (sw < 640 || sh < 480)
         return 1;
 

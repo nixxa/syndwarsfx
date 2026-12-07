@@ -29,6 +29,7 @@
 #include "guitext.h"
 #include "display.h"
 #include "game.h"
+#include "mydraw.h"
 #include "purpldrw.h"
 #include "purpldrwlst.h"
 #include "swlog.h"
@@ -57,9 +58,9 @@ void draw_chartxy_axis_y_values(int x, int y, int height, int ax_min, int ax_max
             spr_id = 145;
         spr = &fe_icons_sprites[spr_id];
         sprintf(locstr, "%d", ax_val);
-        twidth = LbTextStringWidth(locstr) + spr->SWidth;
         text = loctext_to_gtext(locstr);
-        draw_text_purple_list2(x - twidth - 1, cy, text, 0);
+        twidth = my_string_width(text) + spr->SWidth * menu_ui_scale();
+        draw_text_purple_list2(x - twidth - menu_ui_scale(), cy, text, 0);
         cy += height / tot_values;
         ax_val -= (ax_max - ax_min) / tot_values;
     }
@@ -71,31 +72,35 @@ void draw_chartxy_axis_x_values(int x, int y, int width, int ax_min, int ax_max,
     int i;
     int ax_val;
     int cx;
+    int label_y;
 
     ax_val = ax_min;
-    cx = x + 32;
+    cx = x + menu_ui_mul(32);
+    /* Major and minor ticks are different heights. Every number uses the
+     * taller one so the row shares one baseline. */
+    {
+        int tick_h;
+
+        tick_h = fe_icons_sprites[146].SHeight;
+        if (fe_icons_sprites[147].SHeight > tick_h)
+            tick_h = fe_icons_sprites[147].SHeight;
+        label_y = y + menu_ui_mul(4) + tick_h * menu_ui_scale();
+    }
     for (i = 0; i < tot_values; i++)
     {
         int twidth;
         const char *text;
-        ulong spr_id;
-        struct TbSprite *spr;
         int final_x;
 
         lbDisplay.DrawFlags = 0;
-        if (i != tot_values / 2 - 1 && i != tot_values - 1)
-            spr_id = 146;
-        else
-            spr_id = 147;
-        spr = &fe_icons_sprites[spr_id];
         sprintf(locstr, "%d", ax_val);
-        twidth = LbTextStringWidth(locstr);
         text = loctext_to_gtext(locstr);
+        twidth = my_string_width(text);
         if (ax_val == 1)
-            final_x = cx - (twidth - 2) + 3;
+            final_x = cx - (twidth - menu_ui_mul(2)) + menu_ui_mul(3);
         else
-            final_x = cx - (twidth - 2) + 1;
-        draw_text_purple_list2(final_x, y + 4 + spr->SHeight, text, 0);
+            final_x = cx - (twidth - menu_ui_mul(2)) + menu_ui_scale();
+        draw_text_purple_list2(final_x, label_y, text, 0);
         cx += width / tot_values;
         ax_val += (ax_max - ax_min) / tot_values;
     }
@@ -110,7 +115,7 @@ void draw_chartxy_axis_y_grid(int x, int y, int width, int height, int tot_value
     {
         lbDisplay.DrawFlags = 0;
         spr = &fe_icons_sprites[145];
-        draw_sprite_purple_list(x - spr->SWidth + 1, y + height, spr);
+        draw_sprite_purple_list(x - spr->SWidth * menu_ui_scale() + menu_ui_scale(), y + height, spr);
     }
 
     cy = y;
@@ -126,7 +131,7 @@ void draw_chartxy_axis_y_grid(int x, int y, int width, int height, int tot_value
         else
             spr_id = 145;
         spr = &fe_icons_sprites[spr_id];
-        draw_sprite_purple_list(x - spr->SWidth - 1, cy, spr);
+        draw_sprite_purple_list(x - spr->SWidth * menu_ui_scale() - menu_ui_scale(), cy, spr);
         cy += height / tot_values;
     }
 }
@@ -150,7 +155,7 @@ void draw_chartxy_axis_x_grid(int x, int y, int width, int height, int tot_value
     {
         lbDisplay.DrawFlags = 0;
         spr = &fe_icons_sprites[147];
-        draw_sprite_purple_list(64 - spr->SWidth + 1, y + height, spr);
+        draw_sprite_purple_list(x - spr->SWidth * menu_ui_scale() + menu_ui_scale(), y + height, spr);
     }
 
     cx = x;
@@ -167,7 +172,7 @@ void draw_chartxy_axis_x_grid(int x, int y, int width, int height, int tot_value
         else
             spr_id = 147;
         spr = &fe_icons_sprites[spr_id];
-        draw_sprite_purple_list(cx - spr->SWidth + 1, y + height + 2, spr);
+        draw_sprite_purple_list(cx - spr->SWidth * menu_ui_scale() + menu_ui_scale(), y + height + menu_ui_mul(2), spr);
     }
 }
 

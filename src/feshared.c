@@ -34,17 +34,24 @@ struct ScreenTextBox system_screen_shared_header_box = {0};
 
 void init_sys_scr_shared_header_box(void)
 {
-    short scr_w, start_x, content_box_width;
+    short scr_w;
+    int content_w;
+    int gap;
 
     scr_w = lbDisplay.GraphicsWindowWidth;
 
     init_screen_text_box(&system_screen_shared_header_box, 213u, 25u, 420u, 38, 6, big_font, 1);
     system_screen_shared_header_box.DrawTextFn = show_title_box;
 
-    content_box_width = 420;
-    start_x = (scr_w - unkn13_SYSTEM_button.Width - 16 - content_box_width - 7) / 2;
-
-    system_screen_shared_header_box.X = start_x + 7 + unkn13_SYSTEM_button.Width + 9;
+    /* Same gap the panels use: leftover space once left of SYSTEM and once
+     * between SYSTEM and this title. The old formula kept the 420-pixel
+     * content width unscaled, so the title drifted right. */
+    content_w = system_screen_shared_header_box.Width;
+    gap = scr_w - (2 * unkn13_SYSTEM_button.X) - unkn13_SYSTEM_button.Width - content_w;
+    if (gap < 0)
+        gap = 0;
+    system_screen_shared_header_box.X = unkn13_SYSTEM_button.X
+      + unkn13_SYSTEM_button.Width + gap;
 }
 
 TbBool is_sys_scr_shared_header_flag01(void)

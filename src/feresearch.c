@@ -478,22 +478,27 @@ ubyte show_unkn21_box(struct ScreenTextBox *p_box)
 void draw_unkn20_subfunc_01(int x, int y, char *text, ubyte a4)
 {
     int i;
-    short scr_x, scr_y;
+    int scr_x, scr_y;
+    int s;
 
     if (text == NULL)
         return;
 
-    scr_x = text_window_x1 + x;
-    scr_y = text_window_y1 + y;
+    /* x, y and the per-glyph gap are design pixels. Glyphs are drawn
+     * at menu scale, so the step and the centering have to match. */
+    s = menu_ui_scale();
+    scr_x = text_window_x1 + x * s;
+    scr_y = text_window_y1 + y * s;
     i = 0;
     while ( 1 )
     {
-        short dx, dy;
+        int dx, dy;
         ubyte ch;
+        const struct TbSprite *spr;
 
         while ( 1 )
         {
-            short w;
+            int w;
 
             ch = text[i++];
             if (ch == '\0')
@@ -501,11 +506,12 @@ void draw_unkn20_subfunc_01(int x, int y, char *text, ubyte a4)
             if (my_font_prefer_upper_case(lbFontPtr)) {
                 ch = fontchrtoupper(ch);
             }
-            w = LbSprFontCharWidth(lbFontPtr, ch);
-            dx = w >> 1;
+            spr = LbFontCharSprite(lbFontPtr, ch);
+            w = (spr != NULL) ? spr->SWidth : LbSprFontCharWidth(lbFontPtr, ch);
+            dx = (w * s) >> 1;
             if (ch != ' ')
                 break;
-            scr_y += 3 * a4;
+            scr_y += 3 * a4 * s;
         }
 
         if (lbFontPtr == small_font || lbFontPtr == small2_font)
@@ -532,8 +538,8 @@ void draw_unkn20_subfunc_01(int x, int y, char *text, ubyte a4)
         {
             dy = 0;
         }
-        draw_sprite_purple_list(scr_x - dx, scr_y - dy, LbFontCharSprite(lbFontPtr, ch));
-        scr_y += a4 + my_char_height(ch);
+        draw_sprite_purple_list(scr_x - dx, scr_y - dy * s, spr);
+        scr_y += a4 * s + my_char_height(ch);
     }
 }
 
