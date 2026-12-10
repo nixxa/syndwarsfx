@@ -1704,7 +1704,7 @@ void set_person_persuaded(struct Thing *p_person, struct Thing *p_attacker, usho
     }
 }
 
-void stop_being_persuaded(struct Thing *p_person)
+__attribute__((noipa)) void stop_being_persuaded(struct Thing *p_person)
 {
 #if 1
     asm volatile ("call ASM_stop_being_persuaded\n"
@@ -2426,7 +2426,7 @@ int build_tank_path(struct Thing *p_thing, int x, int z)
     return ret;
 }
 
-int start_goto_vehicle(struct Thing *p_vehicle, int x, int z)
+__attribute__((noipa)) int start_goto_vehicle(struct Thing *p_vehicle, int x, int z)
 {
     int ret;
     asm volatile (
@@ -2487,7 +2487,7 @@ void set_xz_for_tri(struct SingleObjectFace3 *p_face, int *x, int *z)
     *z = p_obj->MapZ + (p_pt1->Z + p_pt0->Z + p_pt2->Z) / 3;
 }
 
-ushort build_navigate_path(struct Thing *p_thing, int x, int z, int face)
+__attribute__((noipa)) ushort build_navigate_path(struct Thing *p_thing, int x, int z, int face)
 {
     ushort ret;
     asm volatile (
@@ -2496,7 +2496,7 @@ ushort build_navigate_path(struct Thing *p_thing, int x, int z, int face)
     return ret;
 }
 
-ushort build_navigate_path_to_person(struct Thing *p_thing, struct Thing *p_thing_to)
+__attribute__((noipa)) ushort build_navigate_path_to_person(struct Thing *p_thing, struct Thing *p_thing_to)
 {
     ushort ret;
     asm volatile (
@@ -4407,13 +4407,513 @@ TbBool person_use_medikit(struct Thing *p_person, PlayerIdx plyr)
     return true;
 }
 
+short person_move(struct Thing *p_person);
+extern s32 tree_triA;
+extern s32 tree_triB;
+
+static short follow_last_mv_ret = 0;
+
+struct FollowStallSlot {
+    TbBool used;
+    ThingIdx thing;
+    short anchor_x;
+    short anchor_z;
+    GameTurn stall_start_turn;
+    GameTurn last_log_turn;
+};
+
+static void log_follow_path_fail(struct Thing *p_person, struct Thing *p_target,
+  const char *builder)
+{
+    struct PathFailSlot {
+        ThingIdx thing;
+        GameTurn last_turn;
+    };
+    static struct PathFailSlot slots[16];
+    struct PathFailSlot *slot;
+    int i;
+    const char *kind;
+
+    if ((p_person->Flag & (TngF_PlayerAgent | TngF_Persuaded)) == 0 || p_target == NULL)
+        return;
+    slot = NULL;
+    for (i = 0; i < 16; i++) {
+        if (slots[i].thing == p_person->ThingOffset) {
+            slot = &slots[i];
+            break;
+        }
+        if (slots[i].thing == 0 && slot == NULL)
+            slot = &slots[i];
+    }
+    if (slot == NULL)
+        slot = &slots[0];
+    if (slot->thing == p_person->ThingOffset && (gameturn - slot->last_turn) < 32)
+        return;
+    slot->thing = p_person->ThingOffset;
+    slot->last_turn = gameturn;
+
+    kind = ((p_person->Flag & TngF_PlayerAgent) != 0) ? "agent" : "persuaded";
+    LOGSYNC_F("follow path fail (%s) turn=%lu thing=%d(%s) pos=(%d,%d) face=%d -> target=%d pos=(%d,%d) face=%d triA=%ld triB=%ld path=%d flag=0x%lx flag2=0x%lx",
+      builder, (ulong)gameturn, (int)p_person->ThingOffset, kind,
+      (int)PRCCOORD_TO_MAPCOORD(p_person->X), (int)PRCCOORD_TO_MAPCOORD(p_person->Z),
+      (int)p_person->U.UPerson.OnFace, (int)p_target->ThingOffset,
+      (int)PRCCOORD_TO_MAPCOORD(p_target->X), (int)PRCCOORD_TO_MAPCOORD(p_target->Z),
+      (int)p_target->U.UPerson.OnFace, (long)tree_triA, (long)tree_triB,
+      (int)p_person->U.UPerson.PathIndex, (ulong)p_person->Flag, (ulong)p_person->Flag2);
+}
+
+static void log_follow_stall(struct Thing *p_person, struct Thing *p_lead,
+  const char *kind, const char *reason, short last_move_ret)
+{
+    static struct FollowStallSlot slots[16];
+    struct FollowStallSlot *slot;
+    int i;
+    short cur_x, cur_z, lead_x, lead_z;
+    int dx, dz, dist, range;
+
+    if (p_lead == NULL)
+        return;
+    if ((p_person->Flag & (TngF_Destroyed | TngF_InVehicle)) != 0)
+        return;
+    if ((p_person->Flag & TngF_PlayerAgent) != 0) {
+        if (p_person->State != PerSt_PROTECT_PERSON)
+            return;
+    } else if ((p_person->Flag & TngF_Persuaded) == 0) {
+        return;
+    }
+
+    slot = NULL;
+    for (i = 0; i < 16; i++) {
+        if (slots[i].used && slots[i].thing == p_person->ThingOffset) {
+            slot = &slots[i];
+            break;
+        }
+        if (!slots[i].used && slot == NULL)
+            slot = &slots[i];
+    }
+    if (slot == NULL)
+        slot = &slots[0];
+
+    cur_x = PRCCOORD_TO_MAPCOORD(p_person->X);
+    cur_z = PRCCOORD_TO_MAPCOORD(p_person->Z);
+    lead_x = PRCCOORD_TO_MAPCOORD(p_lead->X);
+    lead_z = PRCCOORD_TO_MAPCOORD(p_lead->Z);
+
+    dx = abs(cur_x - lead_x);
+    dz = abs(cur_z - lead_z);
+    dist = (dx > dz) ? (dx + (dz >> 1)) : (dz + (dx >> 1));
+    range = ((int)p_person->U.UPerson.ComRange << 6) + 64;
+    if (dist <= range) {
+        slot->used = false;
+        return;
+    }
+
+    if (!slot->used || slot->thing != p_person->ThingOffset) {
+        slot->used = true;
+        slot->thing = p_person->ThingOffset;
+        slot->anchor_x = cur_x;
+        slot->anchor_z = cur_z;
+        slot->stall_start_turn = gameturn;
+        slot->last_log_turn = 0;
+        return;
+    }
+
+    if (abs(cur_x - slot->anchor_x) + abs(cur_z - slot->anchor_z) >= 24) {
+        slot->anchor_x = cur_x;
+        slot->anchor_z = cur_z;
+        slot->stall_start_turn = gameturn;
+        return;
+    }
+
+    if ((gameturn - slot->stall_start_turn) >= 40
+      && (slot->last_log_turn == 0 || (gameturn - slot->last_log_turn) >= 40))
+    {
+        slot->last_log_turn = gameturn;
+        LOGSYNC_F("follow stall [%s] reason=%s turn=%lu stuck=%lu thing=%d state=%d sub=%d pos=(%d,%d) lead=%d(%d,%d) dist=%d comr=%d path=%d off=%d comt=%d lastd=%u spd=%d bump=%d/%d face=%d mv=%d ptarget=%d tgt2=%d flag=0x%lx flag2=0x%lx flag3=0x%x",
+          kind, reason, (ulong)gameturn, (ulong)(gameturn - slot->stall_start_turn),
+          (int)p_person->ThingOffset, (int)p_person->State, (int)p_person->SubState,
+          (int)cur_x, (int)cur_z, (int)p_lead->ThingOffset, (int)lead_x, (int)lead_z,
+          dist, (int)p_person->U.UPerson.ComRange,
+          (int)p_person->U.UPerson.PathIndex, (int)p_person->PathOffset,
+          (int)p_person->U.UPerson.ComTimer, (unsigned)p_person->U.UPerson.LastDist,
+          (int)p_person->Speed, (int)p_person->U.UPerson.BumpMode,
+          (int)p_person->U.UPerson.BumpCount, (int)p_person->U.UPerson.OnFace,
+          (int)last_move_ret,
+          (p_person->PTarget != NULL) ? (int)p_person->PTarget->ThingOffset : 0,
+          (int)p_person->U.UPerson.Target2,
+          (ulong)p_person->Flag, (ulong)p_person->Flag2,
+          (unsigned)p_person->U.UPerson.Flag3);
+    }
+}
+
+static ubyte do_next_navigate_index(struct Thing *p_person)
+{
+    ushort path;
+
+    if (p_person->U.UPerson.PathIndex == 0)
+        return 1;
+
+    path = (ushort)p_person->U.UPerson.PathIndex;
+    p_person->PathOffset++;
+    path_count--;
+
+    if (p_person->PathOffset >= my_paths[path].Flag) {
+        my_paths[path].Next = head_my_path;
+        my_paths[path].Flag = 0;
+        head_my_path = path;
+        p_person->U.UPerson.PathIndex = 0;
+        return 1;
+    }
+
+    if ((p_person->PathOffset & 3) == 0) {
+        ushort next;
+
+        next = my_paths[path].Next;
+        my_paths[path].Flag = 0;
+        my_paths[path].Next = head_my_path;
+        head_my_path = path;
+        p_person->U.UPerson.PathIndex = next;
+    }
+    return 0;
+}
+
+static short do_person_gotothingindex(struct Thing *p_person)
+{
+    short mv;
+
+    if ((p_person->Flag & TngF_Unkn00020000) != 0)
+        p_person->U.UPerson.LastDist = 32000;
+
+    if (p_person->U.UPerson.PathIndex != 0) {
+        ushort path;
+        ubyte off;
+        int dx, dz, adx, adz, dist, thresh;
+
+        unkn_path_func_001(p_person, 1);
+        path = (ushort)p_person->U.UPerson.PathIndex;
+        off = p_person->PathOffset & 3;
+        dx = my_paths[path].X[off] - PRCCOORD_TO_MAPCOORD(p_person->X);
+        dz = my_paths[path].Z[off] - PRCCOORD_TO_MAPCOORD(p_person->Z);
+        adx = abs(dx);
+        adz = abs(dz);
+        dist = (adx > adz) ? (adx + (adz >> 1)) : (adz + (adx >> 1));
+
+        if (p_person->PathOffset + 1 < my_paths[path].Flag)
+            thresh = 20;
+        else
+            thresh = (int)p_person->U.UPerson.ComRange << 6;
+        if (thresh < 20)
+            thresh = 20;
+
+        if ((p_person->Flag2 & TgF2_Unkn4000) != 0) {
+            p_person->U.UPerson.LastDist = 32000;
+        } else {
+            if ((dist < thresh)
+              || (p_person->Speed > 0 && dist > p_person->U.UPerson.LastDist)) {
+                p_person->U.UPerson.ComTimer = -100;
+            }
+            p_person->U.UPerson.LastDist = (ushort)dist;
+        }
+    }
+
+    if (((p_person->Flag2 & TgF2_Unkn4000) == 0)
+      && (((gameturn + p_person->ThingOffset) & 7) == 0))
+    {
+        struct Thing *p_target;
+        ubyte zip1;
+
+        p_target = &things[p_person->GotoThingIndex];
+        zip1 = game_my_big_map[MAP_TILE_WIDTH * (p_person->Z >> 16) + (p_person->X >> 16)].Zip;
+        if (zip1 != 0
+          && zip1 == game_my_big_map[MAP_TILE_WIDTH * (p_target->Z >> 16) + (p_target->X >> 16)].Zip)
+        {
+            p_person->U.UPerson.ComTimer = -1;
+            remove_path(p_person);
+        }
+    }
+
+    if (p_person->U.UPerson.ComTimer < 0) {
+        int dx, dz;
+        uint len;
+        ushort path;
+        ubyte off;
+
+        p_person->Flag &= ~TngF_Unkn00020000;
+        if (p_person->U.UPerson.PathIndex == 0) {
+            struct Thing *p_target;
+            u32 prev_flag2;
+
+            p_target = &things[p_person->GotoThingIndex];
+            prev_flag2 = p_person->Flag2;
+            if (((p_target->Flag & TngF_Unkn4000) != 0)
+              || ((p_person->Flag2 & TgF2_Unkn4000) != 0))
+            {
+                build_navigate_path(p_person, p_target->U.UPerson.GotoX,
+                  p_target->U.UPerson.GotoZ, 0);
+                if ((p_person->U.UPerson.PathIndex == 0)
+                  || (((p_person->Flag2 & TgF2_Unkn00020000) != 0)
+                    && ((prev_flag2 & TgF2_Unkn00020000) == 0)))
+                {
+                    log_follow_path_fail(p_person, p_target, "nav_pt");
+                    return -2;
+                }
+            } else {
+                build_navigate_path_to_person(p_person, p_target);
+                if ((p_person->U.UPerson.PathIndex == 0)
+                  || (((p_person->Flag2 & TgF2_Unkn00020000) != 0)
+                    && ((prev_flag2 & TgF2_Unkn00020000) == 0)))
+                {
+                    log_follow_path_fail(p_person, p_target, "nav_pers");
+                    return -2;
+                }
+            }
+        }
+
+        path = (ushort)p_person->U.UPerson.PathIndex;
+        off = p_person->PathOffset & 3;
+        dx = my_paths[path].X[off] - PRCCOORD_TO_MAPCOORD(p_person->X);
+        dz = my_paths[path].Z[off] - PRCCOORD_TO_MAPCOORD(p_person->Z);
+        len = LbSqrL(dx * dx + dz * dz);
+        if (len == 0)
+            len = 1;
+
+        if (p_person->U.UPerson.ComTimer == -100) {
+            p_person->U.UPerson.LastDist = 32000;
+            if (do_next_navigate_index(p_person) != 0) {
+                p_person->U.UPerson.PathIndex = 0;
+                p_person->State = PerSt_NONE;
+            } else {
+                path = (ushort)p_person->U.UPerson.PathIndex;
+                off = p_person->PathOffset & 3;
+                dx = my_paths[path].X[off] - PRCCOORD_TO_MAPCOORD(p_person->X);
+                dz = my_paths[path].Z[off] - PRCCOORD_TO_MAPCOORD(p_person->Z);
+                len = LbSqrL(dx * dx + dz * dz);
+            }
+        }
+        if (len == 0)
+            len = 1;
+
+        {
+            int vx, vz;
+            TbBool skip_turn;
+
+            vx = (dx << 8) / (int)len;
+            vz = (dz << 8) / (int)len;
+            if (p_person->Speed < 16)
+                p_person->U.UPerson.ComTimer = 10;
+            else
+                p_person->U.UPerson.ComTimer = (short)((int)len / (p_person->Speed >> 4));
+            p_person->VX = vx;
+            p_person->VZ = vz;
+
+            skip_turn = false;
+            if (((p_person->Flag & TngF_PlayerAgent) != 0)
+              && (p_person->State == PerSt_PROTECT_PERSON)
+              && ((p_person->PTarget != NULL) || ((p_person->Flag & TngF_ShootAtPos) != 0)))
+            {
+                skip_turn = true;
+            }
+            if (!skip_turn && ((p_person->Flag & TngF_Persuaded) != 0)) {
+                if (((p_person->Flag & (TngF_ShootAtPos | TngF_TriggerUse))
+                    == (TngF_ShootAtPos | TngF_TriggerUse))
+                  || (p_person->PTarget != NULL))
+                {
+                    skip_turn = true;
+                }
+            }
+            if (!skip_turn) {
+                short full_angle;
+                ubyte angl;
+
+                full_angle = arctan(vx, -vz);
+                angl = ((full_angle + 128) & 0x7FF) >> 8;
+                if (angl != p_person->U.UPerson.Angle) {
+                    ushort person_anim;
+
+                    person_anim = people_frames[p_person->SubType][p_person->U.UPerson.AnimMode];
+                    p_person->Frame -= nstart_ani[person_anim + p_person->U.UPerson.Angle];
+                    p_person->U.UPerson.Angle = angl;
+                    p_person->Frame += nstart_ani[person_anim + p_person->U.UPerson.Angle];
+                }
+            }
+            p_person->StartFrame = people_frames[p_person->SubType][p_person->U.UPerson.AnimMode] - 1;
+        }
+    }
+
+    p_person->U.UPerson.ComTimer--;
+    mv = person_move(p_person);
+    if (mv != 0) {
+        if ((p_person->Flag & TngF_Destroyed) != 0)
+            return mv;
+        if ((p_person->Flag & TngF_Unkn00020000) != 0) {
+            p_person->VX = -p_person->VX;
+            p_person->VZ = -p_person->VZ;
+            p_person->U.UPerson.ComTimer = 3;
+        } else if (word_1AA392 == 0 && (p_person->Flag2 & TgF2_Unkn0080) == 0) {
+            int old_vx;
+
+            p_person->Flag |= TngF_Unkn00020000;
+            p_person->U.UPerson.BumpCount++;
+            old_vx = (short)p_person->VX;
+            if (mv < 0) {
+                p_person->VX = p_person->VZ >> 2;
+                p_person->VZ = (-old_vx) >> 2;
+            } else {
+                p_person->VX = p_person->VZ;
+                p_person->VZ = -old_vx;
+            }
+            p_person->U.UPerson.ComTimer = 3;
+        }
+    }
+    if ((p_person->Flag & TngF_Destroyed) == 0) {
+        p_person->Timer1 -= fifties_per_gameturn;
+        if (p_person->Timer1 < 0) {
+            p_person->Timer1 = p_person->StartTimer1;
+            p_person->Frame = frame[p_person->Frame].Next;
+        }
+    }
+    return mv;
+}
+
 int person_goto_person_nav(struct Thing *p_person)
 {
+#if 0
     int ret;
     asm volatile (
       "call ASM_person_goto_person_nav\n"
         : "=r" (ret) : "a" (p_person));
     return ret;
+#endif
+    struct Thing *p_target;
+    int dist_sq, range_sq;
+    short saved_state;
+
+    follow_last_mv_ret = 0;
+    if ((p_person->GotoThingIndex <= 0) || (p_person->GotoThingIndex >= THINGS_LIMIT))
+        return 0;
+    p_target = &things[p_person->GotoThingIndex];
+
+    if ((p_target->Flag & TngF_Unkn4000) != 0) {
+        p_person->Flag |= TngF_Unkn0004;
+        dist_sq = 0x800000;
+    } else {
+        int dx, dz;
+
+        dx = (p_person->X - p_target->X) >> 8;
+        dz = (p_person->Z - p_target->Z) >> 8;
+        dist_sq = dx * dx + dz * dz;
+    }
+
+    if ((p_person->Flag & TngF_Persuaded) != 0) {
+        if ((p_person->U.UPerson.OnFace != 0) != (p_target->U.UPerson.OnFace != 0))
+            dist_sq = 0x800000;
+    }
+
+    if ((p_person->Flag2 & TgF2_Unkn00020000) != 0)
+        return dist_sq;
+
+    range_sq = ((int)p_person->U.UPerson.ComRange * (int)p_person->U.UPerson.ComRange) << 12;
+    if (((p_target->Flag & TngF_Destroyed) != 0) && (dist_sq < 0x400000)) {
+        p_person->State = PerSt_NONE;
+        remove_path(p_person);
+        return 1;
+    }
+
+    if (dist_sq < range_sq) {
+        if ((p_person->Flag2 & TgF2_Unkn0100) == 0) {
+            p_person->U.UPerson.GotoX = p_target->X >> 8;
+            p_person->U.UPerson.GotoZ = p_target->Z >> 8;
+            remove_path(p_person);
+            p_person->U.UPerson.ComTimer = -1;
+        }
+        if ((p_person->U.UPerson.AnimMode != ANIM_PERS_Unkn14)
+          && (p_person->U.UPerson.AnimMode != ANIM_PERS_WEPHEAVY_Unkn15))
+        {
+            ubyte idle_anim;
+
+            idle_anim = (ubyte)gun_out_anim(p_person, 1);
+            if (idle_anim != p_person->U.UPerson.AnimMode)
+                set_person_anim_mode(p_person, idle_anim);
+        }
+        return dist_sq;
+    }
+
+    if ((p_person->U.UPerson.AnimMode == ANIM_PERS_Unkn14)
+      || (p_person->U.UPerson.AnimMode == ANIM_PERS_WEPHEAVY_Unkn15))
+    {
+        set_person_anim_mode(p_person, (ubyte)gun_out_anim(p_person, 0));
+    }
+    p_person->Speed = calc_person_speed(p_person);
+
+    if ((p_person->Flag & TngF_InVehicle) != 0) {
+        struct Thing *p_vehicle;
+        short timer;
+
+        p_vehicle = &things[p_person->U.UPerson.Vehicle];
+        if ((p_vehicle->SubType == SubTT_VEH_FLYING)
+          && (p_vehicle->U.UVehicle.ZebraOldHealth != p_vehicle->Health))
+        {
+            p_person->U.UPerson.ComTimer -= 25;
+        }
+        p_vehicle->U.UVehicle.ZebraOldHealth = p_vehicle->Health;
+        timer = p_person->U.UPerson.ComTimer;
+        p_person->U.UPerson.ComTimer--;
+        if (timer < 0) {
+            ushort rnd;
+            int angl, gx, gz;
+
+            rnd = LbRandomAnyShort();
+            angl = rnd & 0x7FF;
+            if (p_vehicle->SubType == SubTT_VEH_MECH)
+                p_person->U.UPerson.ComTimer = (short)((LbRandomAnyShort() & 0x3F) + 90);
+            else
+                p_person->U.UPerson.ComTimer = 20;
+            gx = PRCCOORD_TO_MAPCOORD(p_target->X) + (lbSinTable[angl + LbFPMath_PI / 2] >> 6);
+            gz = PRCCOORD_TO_MAPCOORD(p_target->Z) + (lbSinTable[angl] >> 6);
+            start_goto_vehicle(p_vehicle, gx, gz);
+        }
+        return dist_sq;
+    }
+
+    if (p_person->SubState == 0) {
+        p_person->SubState = 1;
+        p_person->U.UPerson.GotoX = p_target->X >> 8;
+        p_person->U.UPerson.GotoZ = p_target->Z >> 8;
+    }
+
+    saved_state = p_person->State;
+    follow_last_mv_ret = do_person_gotothingindex(p_person);
+    if (p_person->State == PerSt_NONE) {
+        int new_dx, new_dz, new_dist_sq;
+
+        new_dx = (p_person->X - p_target->X) >> 8;
+        new_dz = (p_person->Z - p_target->Z) >> 8;
+        new_dist_sq = new_dx * new_dx + new_dz * new_dz;
+        if (new_dist_sq < range_sq) {
+            if ((p_person->Flag & TngF_PlayerAgent) != 0) {
+                p_person->SubState = 0;
+                p_person->State = saved_state;
+            }
+            return new_dist_sq;
+        }
+        p_person->SubState = 0;
+        p_person->State = saved_state;
+        return 0;
+    }
+
+    if (p_person->U.UPerson.ComTimer == 1) {
+        int gdx, gdz;
+
+        gdx = p_person->U.UPerson.GotoX - PRCCOORD_TO_MAPCOORD(p_target->X);
+        gdz = p_person->U.UPerson.GotoZ - PRCCOORD_TO_MAPCOORD(p_target->Z);
+        if ((gdx * gdx + gdz * gdz) > 0x40000) {
+            p_person->U.UPerson.GotoX = p_target->X >> 8;
+            p_person->U.UPerson.GotoZ = p_target->Z >> 8;
+            remove_path(p_person);
+            p_person->U.UPerson.ComTimer = -1;
+        }
+    }
+    return dist_sq;
 }
 
 void person_goto_point(struct Thing *p_person)
@@ -4945,8 +5445,23 @@ ubyte person_attempt_to_leave_vehicle(struct Thing *p_person)
 
 void make_peep_protect_peep(struct Thing *p_protector, struct Thing *p_leader)
 {
+#if 0
     asm volatile ("call ASM_make_peep_protect_peep\n"
         : : "a" (p_protector), "d" (p_leader));
+#endif
+    p_protector->State = PerSt_PROTECT_PERSON;
+    p_protector->U.UPerson.ComTimer = -1;
+    p_protector->GotoThingIndex = p_leader->ThingOffset;
+    p_protector->Owner = p_leader->ThingOffset;
+    person_protect_update_follow_distance(p_protector, p_leader->ThingOffset);
+    p_protector->U.UPerson.Timer2 = 50;
+    p_protector->U.UPerson.StartTimer2 = 50;
+    p_protector->Timer1 = 48;
+    p_protector->StartTimer1 = 48;
+    p_protector->SubState = 0;
+    p_protector->Flag2 &= ~(TgF2_Unkn08000000 | TgF2_Unkn00020000);
+    p_protector->U.UPerson.Flag3 &= ~PrsF3_Unkn04;
+    remove_path(p_protector);
 }
 
 void player_change_person(short thing, ushort plyr)
@@ -5368,6 +5883,8 @@ static void make_agent_protect(struct Thing *p_agent, struct Thing *p_leader)
     p_agent->Timer1 = 48;
     p_agent->StartTimer1 = 48;
     p_agent->SubState = 0;
+    p_agent->Flag2 &= ~(TgF2_Unkn08000000 | TgF2_Unkn00020000);
+    p_agent->U.UPerson.Flag3 &= ~PrsF3_Unkn04;
     remove_path(p_agent);
 }
 
@@ -5993,8 +6510,37 @@ void process_im_shoved(struct Thing *p_person)
 
 void try_and_kill_target(struct Thing *p_person)
 {
+#if 0
     asm volatile ("call ASM_try_and_kill_target\n"
         : : "a" (p_person));
+#endif
+    struct Thing *p_target;
+    int weapon_range;
+
+    if (p_person->U.UPerson.WeaponTurn != 0)
+        return;
+    p_target = p_person->PTarget;
+    if (p_target == NULL)
+        return;
+    if ((p_target->State == PerSt_DIEING)
+      || (p_target->State == PerSt_PERSON_BURNING)
+      || ((p_target->Flag & TngF_Destroyed) != 0))
+    {
+        p_person->PTarget = NULL;
+        return;
+    }
+    weapon_range = get_weapon_range(p_person);
+    if (can_i_see_thing(p_person, p_target, weapon_range * weapon_range, 1) > 0)
+    {
+        p_person->Flag &= ~(TngF_Unkn00200000 | TngF_TriggerUse | TngF_PersSupShld);
+        p_person->Flag |= TngF_TriggerUse;
+        if ((p_person->Flag & TngF_InVehicle) != 0)
+            things[p_person->U.UPerson.Vehicle].Flag |= TngF_Unkn01000000;
+    }
+    else
+    {
+        p_person->Flag &= ~TngF_TriggerUse;
+    }
 }
 
 ubyte protect_person_simultaneous_fire(struct Thing *p_person, struct Thing *p_protng)
@@ -6042,8 +6588,10 @@ void process_protect_person(struct Thing *p_person)
             p_person->Speed = calc_person_speed(p_person);
         }
         p_person->Flag2 &= TgF2_Unkn00080000;
-        if ((p_person->Flag2 & TgF2_Unkn00080000) != 0)
+        if ((p_person->Flag2 & TgF2_Unkn00080000) != 0) {
+            log_follow_stall(p_person, p_leadtng, "group", "flag3_04", 0);
             return;
+        }
     }
 
     if ((p_leadtng->Flag & TngF_Unkn4000) == 0)
@@ -6251,6 +6799,14 @@ void process_protect_person(struct Thing *p_person)
     if (p_person->State == 0) {
         p_person->State = PerSt_PROTECT_PERSON;
     }
+    if ((p_person->Flag & TngF_InVehicle) != 0)
+        log_follow_stall(p_person, p_leadtng, "group", "in_veh", 0);
+    else if ((p_person->U.UPerson.Flag3 & PrsF3_Unkn04) != 0)
+        log_follow_stall(p_person, p_leadtng, "group", "flag3_04", 0);
+    else if ((p_person->Flag2 & TgF2_Unkn00020000) != 0)
+        log_follow_stall(p_person, p_leadtng, "group", "flag2_nofind", 0);
+    else
+        log_follow_stall(p_person, p_leadtng, "group", "nav", follow_last_mv_ret);
 }
 
 void process_wander(struct Thing *p_person)
@@ -6304,14 +6860,195 @@ void calc_lighting(struct Thing *p_person)
         : : "a" (p_person));
 }
 
+void peep_change_weapon(struct Thing *p_person);
+__attribute__((noipa)) void person_pickup(struct Thing *p_person);
+__attribute__((noipa)) void person_get_item(struct Thing *p_person);
+
+static void copy_owner_with_weapon(struct Thing *p_person, struct Thing *p_owner)
+{
+    if (p_person->U.UPerson.CurrentWeapon == p_owner->U.UPerson.CurrentWeapon)
+        return;
+
+    if (p_owner->U.UPerson.CurrentWeapon != WEP_NULL) {
+        if (p_person->U.UPerson.CurrentWeapon != WEP_NULL)
+            return;
+        if (p_person->U.UPerson.TempWeapon != WEP_NULL) {
+            p_person->U.UPerson.CurrentWeapon = (ubyte)p_person->U.UPerson.TempWeapon;
+        } else if (person_carries_weapon(p_person, p_owner->U.UPerson.CurrentWeapon)) {
+            p_person->U.UPerson.CurrentWeapon = p_owner->U.UPerson.CurrentWeapon;
+        } else {
+            choose_best_weapon_for_range(p_person, 0x500);
+        }
+        if (p_person->U.UPerson.CurrentWeapon != WEP_NULL) {
+            peep_change_weapon(p_person);
+            p_person->U.UPerson.TempWeapon = p_person->U.UPerson.CurrentWeapon;
+            switch_person_anim_mode(p_person, (ubyte)gun_out_anim(p_person, 0));
+        }
+    } else if (p_person->U.UPerson.CurrentWeapon != WEP_NULL) {
+        peep_change_weapon(p_person);
+        p_person->U.UPerson.TempWeapon = p_person->U.UPerson.CurrentWeapon;
+        p_person->U.UPerson.CurrentWeapon = WEP_NULL;
+        switch_person_anim_mode(p_person, ANIM_PERS_IDLE);
+    }
+}
+
 void process_persuaded(struct Thing *p_person)
 {
+#if 0
     ulong unused;
 
     /* The routine returns in eax. An input-only constraint lets the
        compiler reuse that register for the person pointer. */
     asm volatile ("call ASM_process_persuaded\n"
         : "=a" (unused) : "0" (p_person) : "memory");
+#endif
+    struct Thing *p_owner;
+    const char *stall_reason = "nav";
+
+    if (p_person->U.UPerson.Target2 != 0) {
+        struct Thing *p_tgt2;
+
+        p_tgt2 = &things[p_person->U.UPerson.Target2];
+        if ((p_tgt2->Flag & TngF_Destroyed) != 0)
+            p_person->U.UPerson.Target2 = 0;
+    }
+
+    if ((p_person->Owner <= 0) || (p_person->Owner >= THINGS_LIMIT)) {
+        stop_being_persuaded(p_person);
+        return;
+    }
+    p_owner = &things[p_person->Owner];
+
+    if (p_person->U.UPerson.Mood != p_owner->U.UPerson.Mood) {
+        p_person->U.UPerson.Mood = p_owner->U.UPerson.Mood;
+        p_person->Speed = calc_person_speed(p_person);
+    }
+
+    if ((p_owner->Flag2 & TgF2_Unkn8000) != 0) {
+        p_owner->Flag2 &= ~TgF2_Unkn8000;
+        remove_path(p_person);
+        p_person->U.UPerson.ComTimer = -1;
+    }
+
+    if ((p_owner->Flag & TngF_Destroyed) != 0) {
+        stop_being_persuaded(p_person);
+        return;
+    }
+
+    if ((p_person->Flag2 & TgF2_Unkn08000000) != 0) {
+        p_person->U.UPerson.ComRange = 0;
+        if (p_person->State == PerSt_PICKUP_ITEM) {
+            person_pickup(p_person);
+        } else if (p_person->State == PerSt_GET_ITEM) {
+            if (p_person->U.UPerson.BumpCount != 0) {
+                p_person->Flag2 &= ~TgF2_Unkn08000000;
+                p_person->U.UPerson.ComRange = 3;
+            } else {
+                person_get_item(p_person);
+            }
+        } else {
+            p_person->Flag2 &= ~TgF2_Unkn08000000;
+            p_person->U.UPerson.ComRange = 3;
+        }
+        p_person->U.UPerson.ComRange = 8;
+        log_follow_stall(p_person, p_owner, "persuaded", "get_item", 0);
+        return;
+    }
+
+    copy_owner_with_weapon(p_person, p_owner);
+
+    if ((p_person->PTarget != NULL)
+      && (p_person->PTarget->U.UPerson.EffectiveGroup == p_person->U.UPerson.EffectiveGroup))
+    {
+        p_person->PTarget = NULL;
+    }
+
+    if ((p_owner->PTarget != NULL) && (p_owner->U.UPerson.WeaponTurn != 0))
+        p_person->PTarget = p_owner->PTarget;
+    else
+        p_person->PTarget = NULL;
+
+    if ((p_person->Flag & TngF_InVehicle) != 0) {
+        if ((p_owner->Flag & TngF_InVehicle) == 0) {
+            person_attempt_to_leave_vehicle(p_person);
+            return;
+        }
+        goto sync_aim;
+    }
+
+    if ((p_person->State != PerSt_GOTO_VEHICLE)
+      && ((p_owner->Flag & TngF_InVehicle) != 0))
+    {
+        p_person->State = PerSt_GOTO_VEHICLE;
+        p_person->U.UPerson.ComTimer = -1;
+        remove_path(p_person);
+    }
+
+    stall_reason = "nav";
+    if (p_person->State == PerSt_GOTO_VEHICLE) {
+        if ((p_owner->Flag & TngF_InVehicle) == 0) {
+            p_person->State = PerSt_NONE;
+        } else {
+            ThingIdx saved_goto;
+
+            saved_goto = p_person->GotoThingIndex;
+            p_person->GotoThingIndex = p_person->Owner;
+            p_person->U.UPerson.ComRange = 0;
+            person_goto_person_nav(p_person);
+            p_person->GotoThingIndex = saved_goto;
+            if (((p_person->Flag & TngF_StandOnVehicle) != 0)
+              && (p_person->U.UPerson.Vehicle == p_owner->U.UPerson.Vehicle))
+            {
+                person_enter_vehicle(p_person, &things[p_person->U.UPerson.Vehicle]);
+            }
+            stall_reason = "goto_veh";
+        }
+    } else {
+        if (p_person->PTarget != NULL) {
+            try_and_kill_target(p_person);
+            stall_reason = "combat";
+        }
+        if (p_person->PTarget == NULL) {
+            int mood_dist;
+
+            p_person->GotoThingIndex = p_person->Owner;
+            mood_dist = abs(p_owner->U.UPerson.Mood);
+            p_person->U.UPerson.ComRange = (ubyte)((mood_dist >> 3) + 2);
+            person_goto_person_nav(p_person);
+            stall_reason = ((p_person->Flag2 & TgF2_Unkn00020000) != 0)
+              ? "flag2_nofind" : "nav";
+        }
+    }
+
+sync_aim:
+    if (((p_owner->Flag & (TngF_TriggerUse | TngF_WepCharging)) != 0)
+      && ((p_owner->Flag & TngF_ShootAtPos) != 0)
+      && (p_owner->PTarget == NULL)
+      && (p_person->U.UPerson.WeaponTimer == 0))
+    {
+        p_person->Flag |= (TngF_ShootAtPos | TngF_TriggerUse);
+    }
+
+    if (((p_owner->Flag & TngF_PlayerAgent) != 0)
+      && ((p_person->Flag & (TngF_ShootAtPos | TngF_TriggerUse))
+        == (TngF_ShootAtPos | TngF_TriggerUse)))
+    {
+        PlayerIdx prot_plyr;
+        short full_angle;
+        ubyte angl;
+
+        prot_plyr = p_owner->U.UPerson.ComCur >> 2;
+        full_angle = angle_between_points(
+          PRCCOORD_TO_MAPCOORD(p_person->X),
+          PRCCOORD_TO_MAPCOORD(p_person->Z),
+          players[prot_plyr].SpecialItems[0],
+          players[prot_plyr].SpecialItems[2]);
+        angl = (ubyte)((((full_angle + 128) >> 8) + 8) & 7);
+        change_person_angle(p_person, angl);
+    }
+
+    if ((p_person->Flag & TngF_InVehicle) == 0)
+        log_follow_stall(p_person, p_owner, "persuaded", stall_reason, follow_last_mv_ret);
 }
 
 void process_danger(struct Thing *p_person)
@@ -6696,7 +7433,7 @@ void person_wait(struct Thing *p_person)
         p_person->Frame = frame[p_person->Frame].Next;
 }
 
-void person_pickup(struct Thing *p_person)
+__attribute__((noipa)) void person_pickup(struct Thing *p_person)
 {
     asm volatile ("call ASM_person_pickup\n"
         : : "a" (p_person));
@@ -6768,7 +7505,7 @@ void person_save_victim(struct Thing *p_person)
         : : "a" (p_person));
 }
 
-void person_get_item(struct Thing *p_person)
+__attribute__((noipa)) void person_get_item(struct Thing *p_person)
 {
     asm volatile ("call ASM_person_get_item\n"
         : : "a" (p_person));
