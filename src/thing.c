@@ -1836,7 +1836,8 @@ void build_same_type_headers(void)
     for (i = 0; i < 256 + PEOPLE_GROUPS_LIMIT + 1; i++)
         same_type_head[i] = 0;
 
-    for (thing = things_used_head; thing != 0; thing = p_thing->LinkChild)
+    for (thing = things_used_head, i = 0; thing != 0 && i < THINGS_LIMIT;
+      thing = p_thing->LinkChild, i++)
     {
         p_thing = &things[thing];
 

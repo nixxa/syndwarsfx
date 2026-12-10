@@ -2350,13 +2350,40 @@ void post_process_blips(void)
         :  :  : "eax" );
 }
 
+static TbBool any_player_agent_operable(void)
+{
+    short i;
+
+    for (i = 0; i < playable_agents; i++) {
+        PlayerInfo *p_locplayer;
+        struct Thing *p_agent;
+
+        p_locplayer = &players[local_player_no];
+        p_agent = p_locplayer->MyAgent[i];
+        if (p_agent == NULL)
+            continue;
+        if (p_agent->Type != TT_PERSON)
+            continue;
+        if ((p_agent->Flag & TngF_Destroyed) != 0)
+            continue;
+        if (p_agent->State == PerSt_DEAD
+          || p_agent->State == PerSt_DIEING
+          || p_agent->State == PerSt_PERSON_BURNING)
+            continue;
+        return true;
+    }
+    return false;
+}
+
 short test_missions(ubyte flag)
 {
     ushort mslot;
     short missi;
     short res;
 
-    if (flag == 0 && ingame.TrackThing) {
+    /* A camera track must not hide a wiped squad. The mission stayed
+     * undecided after every agent was dead or dying, so control never returned. */
+    if (flag == 0 && ingame.TrackThing && any_player_agent_operable()) {
         if ((gameturn % 200) == 0)
             LOGDBG("mission check skipped while TrackThing=%d", (int)ingame.TrackThing);
         return 0;
@@ -2404,23 +2431,7 @@ short test_missions(ubyte flag)
             res = -1;
     }
     if (res == 0)
-    {
-        short i;
-
-        res = -1;
-        for (i = 0; i < playable_agents; i++)
-        {
-            PlayerInfo *p_locplayer;
-            struct Thing *p_agent;
-
-            p_locplayer = &players[local_player_no];
-            p_agent = p_locplayer->MyAgent[i];
-            if ((p_agent->Type == TT_PERSON) && (p_agent->State != PerSt_DEAD)) {
-                res = 0;
-                break;
-            }
-        }
-    }
+        res = any_player_agent_operable() ? 0 : -1;
     {
         short final;
 

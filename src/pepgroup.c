@@ -431,12 +431,40 @@ TbBool all_group_persuaded(ushort group)
 
 ubyte all_group_arrived(ushort group, short x, short y, short z, int radius)
 {
+#if 0
     ubyte ret;
     asm volatile (
       "push %5\n"
       "call ASM_all_group_arrived\n"
         : "=r" (ret) : "a" (group), "d" (x), "b" (y), "c" (z), "g" (radius));
     return ret;
+#endif
+    struct Thing *p_thing;
+    ThingIdx thing;
+    int i;
+    int living;
+
+    (void)y;
+    if (group >= PEOPLE_GROUPS_LIMIT)
+        return 0;
+    /* The old walk followed LinkSameGroup with no end. After the whole group
+     * was dead it never hit a living member and spun on a cycle, so the
+     * mission frame never finished. */
+    living = 0;
+    thing = same_type_head[256 + group];
+    for (i = 0; thing > 0 && i < THINGS_LIMIT; i++) {
+        ThingIdx cur;
+
+        cur = thing;
+        p_thing = &things[cur];
+        thing = p_thing->LinkSameGroup;
+        if ((p_thing->Flag & TngF_Destroyed) != 0)
+            continue;
+        living++;
+        if (!thing_is_within_circle(cur, x, z, (ushort)(radius << 6)))
+            return 0;
+    }
+    return living > 0;
 }
 
 TbBool group_has_all_killed_or_persuaded_by_player(ushort group, ushort plyr)

@@ -1839,6 +1839,8 @@ ThingIdx check_for_other_people_on_tile(int x, int y, int z,
     ThingIdx found;
     uint k;
 
+    /* Without this, an unset value is treated as a collision and the step is cancelled. */
+    found = 0;
     thing = get_mapwho_thing_index(tile_x, tile_z);
     k = 0;
     while (thing != 0)

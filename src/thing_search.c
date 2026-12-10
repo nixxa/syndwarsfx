@@ -826,12 +826,76 @@ ThingIdx find_person_which_can_be_persuaded_now(short X, short Z, ushort R,
     return thing;
 }
 
+extern ushort word_17FA58[400];
+
+static int nearest_group_dist(struct Thing *p_from, struct Thing *p_thing)
+{
+    int dx;
+    int dz;
+
+    dx = PRCCOORD_TO_MAPCOORD(p_from->X - p_thing->X);
+    dz = PRCCOORD_TO_MAPCOORD(p_from->Z - p_thing->Z);
+    if (dx < 0)
+        dx = -dx;
+    if (dz < 0)
+        dz = -dz;
+    if (dx > dz)
+        return dx + (dz >> 1);
+    return dz + (dx >> 1);
+}
+
 short find_nearest_from_group(struct Thing *p_person, ushort group, ubyte no_persuaded)
 {
+#if 0
     short ret;
     asm volatile ("call ASM_find_nearest_from_group\n"
         : "=r" (ret) : "a" (p_person), "d" (group), "b" (no_persuaded));
     return ret;
+#endif
+    struct Thing *p_thing;
+    ThingIdx thing;
+    int i;
+    unsigned best;
+    short best_thing;
+
+    /* LinkSameGroup can cycle after a squad dies. The old walk never stopped. */
+    best = ~0u;
+    best_thing = 0;
+    thing = same_type_head[256 + (group & PEOPLE_GROUPS_INDEX_MASK)];
+    for (i = 0; thing > 0 && i < THINGS_LIMIT; i++) {
+        int dist;
+
+        p_thing = &things[thing];
+        thing = p_thing->LinkSameGroup;
+        if (no_persuaded && (p_thing->Flag & TngF_Persuaded) != 0)
+            continue;
+        if ((p_thing->Flag & TngF_Destroyed) != 0)
+            continue;
+        dist = nearest_group_dist(p_person, p_thing);
+        if ((unsigned)dist < best) {
+            best = (unsigned)dist;
+            best_thing = p_thing->ThingOffset;
+        }
+    }
+
+    if (!no_persuaded) {
+        for (i = 1; i < word_1531DA && i < 400; i++) {
+            int dist;
+
+            thing = word_17FA58[i];
+            if (thing <= 0 || thing >= THINGS_LIMIT)
+                continue;
+            p_thing = &things[thing];
+            if (p_thing->U.UPerson.EffectiveGroup != group)
+                continue;
+            dist = nearest_group_dist(p_person, p_thing);
+            if ((unsigned)dist < best) {
+                best = (unsigned)dist;
+                best_thing = p_thing->ThingOffset;
+            }
+        }
+    }
+    return best_thing;
 }
 
 ThingIdx find_person_carrying_weapon(short weapon)

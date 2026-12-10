@@ -602,12 +602,38 @@ void plgroup_set_mood(PlayerIdx plyr, struct Thing *p_member, short mood)
     }
 }
 
+static void player_agent_release_stuck_order(struct Thing *p_person)
+{
+    short st;
+
+    if ((p_person->Flag & TngF_PlayerAgent) == 0)
+        return;
+    if ((p_person->Flag & (TngF_Destroyed|TngF_InVehicle)) != 0)
+        return;
+    st = p_person->State & 0x7FFF;
+    if (st == PerSt_DEAD || st == PerSt_DIEING || st == PerSt_PERSON_BURNING
+      || st == PerSt_IN_VEHICLE || st == PerSt_DRIVING_VEHICLE
+      || st == PerSt_DROP_ITEM || st == PerSt_PICKUP_ITEM)
+        return;
+    /* thing_goto_point ignores kill, follow and protect, so a click on an
+     * agent walking into a corner never replaces that order. */
+    if (st != PerSt_NONE && st != PerSt_GOTO_POINT && st != PerSt_WAIT
+      && st != PerSt_GOTO_POINT_REL)
+    {
+        p_person->State = PerSt_NONE;
+        p_person->PTarget = NULL;
+        p_person->GotoThingIndex = 0;
+        remove_path(p_person);
+    }
+}
+
 void player_agent_init_goto_gnd_point_abs(PlayerIdx plyr, struct Thing *p_person,
   MapCoord cor_x, MapCoord cor_y, MapCoord cor_z)
 {
     if (plyr == local_player_no)
         show_goto_point(1);
     p_person->U.UPerson.Flag3 &= ~PrsF3_Unkn04;
+    player_agent_release_stuck_order(p_person);
     thing_goto_point(p_person, cor_x, cor_y, cor_z);
 }
 
@@ -1031,6 +1057,7 @@ void process_packet(PlayerIdx plyr, struct Packet *p_pckt, ushort i)
         if (plyr == local_player_no)
             show_goto_point(1);
         p_thing->U.UPerson.Flag3 &= ~PrsF3_Unkn04;
+        player_agent_release_stuck_order(p_thing);
         thing_goto_point_on_face(p_thing, p_pckt->X, p_pckt->Z, p_pckt->Y);
         result = PARes_DONE;
         break;
@@ -1047,6 +1074,7 @@ void process_packet(PlayerIdx plyr, struct Packet *p_pckt, ushort i)
         if (plyr == local_player_no)
             show_goto_point(1);
         p_thing->U.UPerson.Flag3 &= ~PrsF3_Unkn04;
+        player_agent_release_stuck_order(p_thing);
         thing_goto_point_fast(p_thing, p_pckt->X, p_pckt->Y, p_pckt->Z, plyr);
         result = PARes_DONE;
         break;
@@ -1063,6 +1091,7 @@ void process_packet(PlayerIdx plyr, struct Packet *p_pckt, ushort i)
         if (plyr == local_player_no)
             show_goto_point(1);
         p_thing->U.UPerson.Flag3 &= ~PrsF3_Unkn04;
+        player_agent_release_stuck_order(p_thing);
         thing_goto_point_on_face_fast(p_thing, p_pckt->X, p_pckt->Z, p_pckt->Y, plyr);
         result = PARes_DONE;
         break;

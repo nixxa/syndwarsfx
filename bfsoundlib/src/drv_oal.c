@@ -129,9 +129,18 @@ err:
 
 int32_t OPENAL_shutdown(void)
 {
-    alcDestroyContext(alcGetCurrentContext());
-    check_alc("alcDestroyContext");
+    ALCcontext *ctx;
+
+    if (oal_sound_device == NULL)
+        return 1;
+    /* The current context must be dropped before it is destroyed.
+     * Closing the device while it is still current faults inside alcCloseDevice. */
+    ctx = alcGetCurrentContext();
+    alcMakeContextCurrent(NULL);
+    if (ctx != NULL)
+        alcDestroyContext(ctx);
     alcCloseDevice(oal_sound_device);
+    oal_sound_device = NULL;
     return 1;
 }
 
