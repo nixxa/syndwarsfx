@@ -42,6 +42,7 @@ struct Thing thing_on_face;
 
 ubyte check_big_point_triangle(int x, int y, int ux, int uy, int vx, int vy, int wx, int wy)
 {
+#if 0
     ubyte ret;
     // Pushed through a register holding them: a "g" operand may be placed
     // relative to the stack pointer, which each push moves.
@@ -62,6 +63,33 @@ ubyte check_big_point_triangle(int x, int y, int ux, int uy, int vx, int vy, int
         : "a" (x), "d" (y), "b" (ux), "c" (uy), "S" (stkargs)
         : "cc", "memory");
     return ret;
+#endif
+    s64 dv_x = (s64)vx - ux;
+    s64 dv_y = (s64)vy - uy;
+    s64 dw_x = (s64)wx - ux;
+    s64 dw_y = (s64)wy - uy;
+    s64 den = dv_y * dw_x - dv_x * dw_y;
+    s64 num, u, v;
+
+    if (den == 0)
+        return 0;
+
+    num = ((s64)y - uy) * dw_x + ((s64)ux - x) * dw_y;
+    u = (num << 8) / den;
+    if (u < 0)
+        return 0;
+
+    if (dw_x == 0) {
+        if (dw_y == 0)
+            return 0;
+        v = ((((s64)y - uy) << 8) - dv_y * u) / dw_y;
+    } else {
+        v = ((((s64)x - ux) << 8) - dv_x * u) / dw_x;
+    }
+
+    if (v < 0 || (u + v) >= 256)
+        return 0;
+    return 1;
 }
 
 ushort set_thing_height_on_face_tri(struct Thing *p_thing, int x, int z, short face)

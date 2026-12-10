@@ -83,6 +83,7 @@ enum ThinWallType {
 };
 
 extern const int MOD3[];
+extern ubyte tag_current;
 
 void unkn_path_func_001(struct Thing *p_thing, ubyte a2)
 {
@@ -358,10 +359,38 @@ int triangle_findSE8(int x, int y)
         : "=r" (ret) : "a" (x), "d" (y));
     return ret;
 #endif
-    /* The assembly returns the triangle id in eax. The old "=r" result
-       was left in another register, and pathfinding indexed off the end
-       of the triangle array. The C finder is the same search. */
-    return triangle_find8(x, y);
+    int tri;
+    struct TrTriangle *p_tri;
+    int cor;
+
+    tri = triangle_find8(x, y);
+    if (tri < 0)
+        return tri;
+
+    p_tri = &triangulation[0].Triangles[tri];
+    for (cor = 0; cor < 3; cor++) {
+        struct TrPoint *p_pt = &triangulation[0].Points[p_tri->point[cor]];
+        if ((p_pt->x << 8) == x && (p_pt->y << 8) == y) {
+            int c = cor;
+            pointed_at8(0x10100, 0x10100, &tri, &c);
+            return tri;
+        }
+    }
+
+    for (cor = 0; cor < 3; cor++) {
+        struct TrPoint *p_pt0 = &triangulation[0].Points[p_tri->point[cor]];
+        struct TrPoint *p_pt1 = &triangulation[0].Points[p_tri->point[MOD3[cor + 1]]];
+        TrFineCoord pt0_x = p_pt0->x << 8;
+        TrFineCoord pt0_y = p_pt0->y << 8;
+        TrFineCoord pt1_x = p_pt1->x << 8;
+        TrFineCoord pt1_y = p_pt1->y << 8;
+
+        if (path_compare_multiplications(pt1_x - pt0_x, y - pt1_y, x - pt1_x, pt1_y - pt0_y) == 0
+          && path_compare_multiplications(pt1_x - pt0_x, 0x10100 - pt1_y, 0x10100 - pt1_x, pt1_y - pt0_y) > 0) {
+            return p_tri->tri[cor];
+        }
+    }
+    return tri;
 }
 
 void make_edge(int x1, int y1, int x2, int y2)
@@ -499,18 +528,95 @@ void thin_wall(int x1, int y1, int x2, int y2, ubyte en1, ubyte en2)
 #endif
 }
 
-s32 ma_triangle_route_4(int triA, int triB, s32 *p_treert)
+struct RouteFov {
+    s32 tip_x;
+    s32 tip_y;
+    s32 left_x;
+    s32 left_y;
+    s32 right_x;
+    s32 right_y;
+};
+
+static int edge_points8(int tri1, int tri2, s32 *ax8, s32 *ay8, s32 *bx8, s32 *by8)
 {
-    s32 ret;
-    asm volatile ("call ASM_ma_triangle_route_4\n"
-        : "=r" (ret) : "a" (triA), "d" (triB), "b" (p_treert));
-    return ret;
+    struct TrTriangle *p_tri;
+    struct TrPoint *p_pt;
+
+    if (tri1 < 0 || tri1 >= triangulation[0].ix_Triangles)
+        return -42;
+
+    p_tri = &triangulation[0].Triangles[tri1];
+    if (p_tri->tri[0] == tri2 || (p_tri->jump == tri2 && (p_tri->enter & TrEnter_jump0) != 0)) {
+        p_pt = &triangulation[0].Points[p_tri->point[1]];
+        *ax8 = p_pt->x << 8;
+        *ay8 = p_pt->y << 8;
+        p_pt = &triangulation[0].Points[p_tri->point[0]];
+        *bx8 = p_pt->x << 8;
+        *by8 = p_pt->y << 8;
+        return 0;
+    }
+    if (p_tri->tri[1] == tri2 || (p_tri->jump == tri2 && (p_tri->enter & TrEnter_jump1) != 0)) {
+        p_pt = &triangulation[0].Points[p_tri->point[2]];
+        *ax8 = p_pt->x << 8;
+        *ay8 = p_pt->y << 8;
+        p_pt = &triangulation[0].Points[p_tri->point[1]];
+        *bx8 = p_pt->x << 8;
+        *by8 = p_pt->y << 8;
+        return 0;
+    }
+    if (p_tri->tri[2] == tri2 || (p_tri->jump == tri2 && (p_tri->enter & TrEnter_jump2) != 0)) {
+        p_pt = &triangulation[0].Points[p_tri->point[0]];
+        *ax8 = p_pt->x << 8;
+        *ay8 = p_pt->y << 8;
+        p_pt = &triangulation[0].Points[p_tri->point[2]];
+        *bx8 = p_pt->x << 8;
+        *by8 = p_pt->y << 8;
+        return 0;
+    }
+    return -42;
+}
+
+static int fov_region(s32 px, s32 py, const struct RouteFov *p_fov)
+{
+    if (path_compare_multiplications(p_fov->left_x - p_fov->tip_x, py - p_fov->left_y,
+      p_fov->left_y - p_fov->tip_y, px - p_fov->left_x) < 0)
+        return -1;
+    if (path_compare_multiplications(p_fov->right_x - p_fov->tip_x, py - p_fov->right_y,
+      p_fov->right_y - p_fov->tip_y, px - p_fov->right_x) > 0)
+        return 1;
+    return 0;
+}
+
+static s32 isqrt64(u64 x)
+{
+    u64 res = 0;
+    u64 bit = (u64)1 << 62;
+
+    while (bit > x)
+        bit >>= 2;
+
+    while (bit != 0) {
+        if (x >= res + bit) {
+            x -= res + bit;
+            res = (res >> 1) + bit;
+        } else {
+            res >>= 1;
+        }
+        bit >>= 2;
+    }
+    return (s32)res;
+}
+
+static s32 route_dist_fine(s32 dx, s32 dy)
+{
+    u64 sq = (u64)((s64)dx * (s64)dx) + (u64)((s64)dy * (s64)dy);
+    return isqrt64(sq);
 }
 
 s32 route_to_path(int ax8, int ay8, int bx8, int by8, s32 *p_treert,
   s32 treert_len, struct Path *p_path, int *p_len2)
 {
-#if 1
+#if 0
     // Pushed through a register holding them: a "g" operand may be placed
     // relative to the stack pointer, which each push moves.
     int stkargs[4];
@@ -532,6 +638,336 @@ s32 route_to_path(int ax8, int ay8, int bx8, int by8, s32 *p_treert,
 
     return ret;
 #endif
+    struct RouteFov fov;
+    s32 nlx = 0, nly = 0, nrx = 0, nry = 0;
+    int left_idx, right_idx;
+    int wp_count;
+    int i;
+
+    p_path->ax8 = ax8;
+    p_path->ay8 = ay8;
+    p_path->bx8 = bx8;
+    p_path->by8 = by8;
+    *p_len2 = 0;
+
+    fov.tip_x = ax8;
+    fov.tip_y = ay8;
+
+    if (treert_len < 0)
+        return -1;
+
+    if (treert_len == 0) {
+        *p_len2 += route_dist_fine(bx8 - ax8, by8 - ay8);
+        p_path->PathLength = 1;
+        p_path->WayPoints[0].x8 = bx8;
+        p_path->WayPoints[0].y8 = by8;
+        return 1;
+    }
+
+    left_idx = 0;
+    right_idx = 0;
+    wp_count = 0;
+    if (edge_points8(p_treert[0], p_treert[1],
+      &fov.left_x, &fov.left_y, &fov.right_x, &fov.right_y) == -42)
+        return -1;
+
+    for (i = 1; ; i++) {
+        int reg_left, reg_right;
+
+        if (i < treert_len) {
+            if (edge_points8(p_treert[i], p_treert[i + 1],
+              &nlx, &nly, &nrx, &nry) == -42)
+                return -1;
+            reg_left = fov_region(nlx, nly, &fov);
+            reg_right = fov_region(nrx, nry, &fov);
+        } else {
+            reg_left = fov_region(bx8, by8, &fov);
+            reg_right = reg_left;
+            if (reg_right == 0)
+                break;
+            if (wp_count >= 3
+              && p_path->WayPoints[wp_count - 1].x8 == p_path->WayPoints[wp_count - 3].x8
+              && p_path->WayPoints[wp_count - 1].y8 == p_path->WayPoints[wp_count - 3].y8) {
+                return -1;
+            }
+        }
+
+        if (reg_left == 0) {
+            fov.left_x = nlx;
+            fov.left_y = nly;
+            left_idx = i;
+        }
+        if (reg_right == 0) {
+            fov.right_x = nrx;
+            fov.right_y = nry;
+            right_idx = i;
+        }
+
+        if (reg_right == -1) {
+            if (wp_count >= 256)
+                return -1;
+            *p_len2 += route_dist_fine(fov.left_x - fov.tip_x, fov.left_y - fov.tip_y);
+            p_path->WayPoints[wp_count].x8 = fov.left_x;
+            p_path->WayPoints[wp_count].y8 = fov.left_y;
+            wp_count++;
+            fov.tip_x = fov.left_x;
+            fov.tip_y = fov.left_y;
+            i = left_idx;
+            if (edge_points8(p_treert[i], p_treert[i + 1],
+              &fov.left_x, &fov.left_y, &fov.right_x, &fov.right_y) == -42)
+                return -1;
+        } else if (reg_left == 1) {
+            if (wp_count >= 256)
+                return -1;
+            *p_len2 += route_dist_fine(fov.right_x - fov.tip_x, fov.right_y - fov.tip_y);
+            p_path->WayPoints[wp_count].x8 = fov.right_x;
+            p_path->WayPoints[wp_count].y8 = fov.right_y;
+            wp_count++;
+            fov.tip_x = fov.right_x;
+            fov.tip_y = fov.right_y;
+            i = right_idx;
+            if (edge_points8(p_treert[i], p_treert[i + 1],
+              &fov.left_x, &fov.left_y, &fov.right_x, &fov.right_y) == -42)
+                return -1;
+        }
+    }
+
+    if (wp_count >= 256)
+        return -1;
+
+    *p_len2 += route_dist_fine(bx8 - fov.tip_x, by8 - fov.tip_y);
+    p_path->WayPoints[wp_count].x8 = bx8;
+    p_path->WayPoints[wp_count].y8 = by8;
+    wp_count++;
+    p_path->PathLength = wp_count;
+    return wp_count;
+}
+
+static void route_heap_sift_up(s32 *heap, int idx)
+{
+    while (idx > 1) {
+        if ((idx & 1) == 0) {
+            int parent = idx >> 1;
+            if (tree_val[heap[idx]] > tree_val[heap[parent]])
+                break;
+            {
+                s32 tmp = heap[parent];
+                heap[parent] = heap[idx];
+                heap[idx] = tmp;
+            }
+            idx = parent;
+        }
+        while (idx > 1) {
+            int parent = idx >> 1;
+            int sib = idx ^ 1;
+            int best;
+
+            if (tree_val[heap[idx]] < tree_val[heap[sib]]) {
+                best = (tree_val[heap[idx]] < tree_val[heap[parent]]) ? idx : parent;
+            } else {
+                best = (tree_val[heap[sib]] < tree_val[heap[parent]]) ? sib : parent;
+            }
+            if (best == parent)
+                return;
+            {
+                s32 tmp = heap[best];
+                heap[best] = heap[parent];
+                heap[parent] = tmp;
+            }
+            idx = parent;
+        }
+    }
+}
+
+static void route_heap_sift_down(s32 *heap, int heap_end)
+{
+    int idx = 1;
+
+    while (1) {
+        int left = idx << 1;
+        int right = left ^ 1;
+
+        if (right <= heap_end) {
+            int best;
+            if (tree_val[heap[idx]] < tree_val[heap[left]]) {
+                best = (tree_val[heap[idx]] < tree_val[heap[right]]) ? idx : right;
+            } else {
+                best = (tree_val[heap[left]] < tree_val[heap[right]]) ? left : right;
+            }
+            if (best == idx)
+                break;
+            {
+                s32 tmp = heap[best];
+                heap[best] = heap[idx];
+                heap[idx] = tmp;
+            }
+            idx = best;
+        } else {
+            if (left == heap_end && tree_val[heap[idx]] >= tree_val[heap[left]]) {
+                s32 tmp = heap[left];
+                heap[left] = heap[idx];
+                heap[idx] = tmp;
+            }
+            break;
+        }
+    }
+}
+
+static s32 triangle_route_do_unkn7(int tri_dst, int tri_src, s32 *p_treert)
+{
+    s32 heap[258];
+    int heap_end = 0;
+    int extra_steps = 0;
+    s32 saved_dad = -1;
+    TbBool found = false;
+    s32 t, len;
+
+    if (tri_dst < 0 || tri_dst >= triangulation[0].ix_Triangles || tri_dst >= 8000)
+        return -1;
+    if (tri_src < 0 || tri_src >= triangulation[0].ix_Triangles || tri_src >= 8000)
+        return -1;
+
+    tag_current++;
+    if (tag_current == 0) {
+        memset(routeTags, 0, sizeof(routeTags));
+        tag_current = 1;
+    }
+
+    tree_val[tri_src] = 1;
+    tree_dad[tri_src] = tri_src;
+    routeTags[tri_src] = tag_current;
+    heap_end = 1;
+    heap[1] = tri_src;
+
+    while (heap_end > 0) {
+        s32 cur = heap[1];
+        struct TrTriangle *p_cur;
+        int dir;
+
+        if (cur == tri_dst) {
+            if (extra_steps != 0) {
+                found = true;
+                break;
+            }
+            saved_dad = tree_dad[tri_dst];
+            routeTags[tri_dst] = (ubyte)(tag_current + 1);
+            extra_steps = 30;
+            heap[1] = heap[heap_end];
+            heap[heap_end] = -1;
+            heap_end--;
+            if (heap_end > 0)
+                route_heap_sift_down(heap, heap_end);
+            continue;
+        }
+
+        if (extra_steps > 1) {
+            extra_steps--;
+            if (extra_steps == 1) {
+                tree_dad[tri_dst] = saved_dad;
+                found = true;
+                break;
+            }
+        }
+
+        heap[1] = heap[heap_end];
+        heap[heap_end] = -1;
+        heap_end--;
+        if (heap_end > 0)
+            route_heap_sift_down(heap, heap_end);
+
+        p_cur = &triangulation[0].Triangles[cur];
+        for (dir = 0; dir < 4; dir++) {
+            s32 ntri;
+            struct TrTriangle *p_ntri;
+            s32 ax, ay;
+            s32 best_cost = INT_MAX;
+            int v;
+
+            if ((p_cur->enter & (1 << dir)) == 0)
+                continue;
+            ntri = (dir < 3) ? p_cur->tri[dir] : p_cur->jump;
+            if (ntri < 0 || ntri >= 8000 || ntri >= triangulation[0].ix_Triangles)
+                continue;
+            if (routeTags[ntri] == tag_current)
+                continue;
+
+            p_ntri = &triangulation[0].Triangles[ntri];
+            ax = tree_Ax8 >> 8;
+            ay = tree_Ay8 >> 8;
+            for (v = 0; v < 3; v++) {
+                struct TrPoint *p_pt = &triangulation[0].Points[p_ntri->point[v]];
+                s32 dx = abs(ax - p_pt->x);
+                s32 dy = abs(ay - p_pt->y);
+                s32 cost = (dx > dy) ? (dx + (dy >> 1)) : ((dx >> 1) + dy);
+                if (cost < best_cost)
+                    best_cost = cost;
+            }
+
+            routeTags[ntri] = tag_current;
+            tree_val[ntri] = best_cost;
+            tree_dad[ntri] = cur;
+            if (heap_end < 256)
+                heap_end++;
+            heap[heap_end] = ntri;
+            route_heap_sift_up(heap, heap_end);
+        }
+    }
+
+    if (!found && saved_dad != -1) {
+        tree_dad[tri_dst] = saved_dad;
+        found = true;
+    }
+    if (!found)
+        return -1;
+
+    len = 0;
+    t = tri_dst;
+    p_treert[0] = t;
+    while (t != tri_src) {
+        if (len >= 2999)
+            return -1;
+        t = tree_dad[t];
+        p_treert[++len] = t;
+    }
+    return len;
+}
+
+s32 ma_triangle_route_4(int triA, int triB, s32 *p_treert)
+{
+#if 0
+    s32 ret;
+    asm volatile ("call ASM_ma_triangle_route_4\n"
+        : "=r" (ret) : "a" (triA), "d" (triB), "b" (p_treert));
+    return ret;
+#endif
+    static struct Path fwd_path_buf;
+    s32 len, i, tmp;
+    int len2 = 0;
+
+    tmp = tree_Ax8; tree_Ax8 = tree_Bx8; tree_Bx8 = tmp;
+    tmp = tree_Ay8; tree_Ay8 = tree_By8; tree_By8 = tmp;
+
+    len = triangle_route_do_unkn7(triB, triA, route_bak);
+    if (len == -1) {
+        tmp = tree_Ax8; tree_Ax8 = tree_Bx8; tree_Bx8 = tmp;
+        tmp = tree_Ay8; tree_Ay8 = tree_By8; tree_By8 = tmp;
+        return -1;
+    }
+
+    if (route_to_path(tree_Ax8, tree_Ay8, tree_Bx8, tree_By8,
+      route_bak, len, &fwd_path_buf, &len2) == -1) {
+        tmp = tree_Ax8; tree_Ax8 = tree_Bx8; tree_Bx8 = tmp;
+        tmp = tree_Ay8; tree_Ay8 = tree_By8; tree_By8 = tmp;
+        return -1;
+    }
+
+    tmp = tree_Ax8; tree_Ax8 = tree_Bx8; tree_Bx8 = tmp;
+    tmp = tree_Ay8; tree_Ay8 = tree_By8; tree_By8 = tmp;
+
+    for (i = 0; i <= len; i++)
+        p_treert[i] = route_bak[len - i];
+
+    return len;
 }
 
 void path_init8_unkn3(struct Path *p_path, int ax8, int ay8, int bx8, int by8, int a6)
@@ -612,18 +1048,149 @@ void path_init8_unkn3(struct Path *p_path, int ax8, int ay8, int bx8, int by8, i
 
 int unused_func_115(int X1, int Z1, int X2, int Z2)
 {
+#if 0
     int ret;
     asm volatile ("call ASM_unused_func_115\n"
         : "=r" (ret) : "a" (X1), "d" (Z1), "b" (X2), "c" (Z2));
     return ret;
+#endif
+    int tx1, tz1, tx2, tz2;
+    int dx, dz, adx, adz, big, small;
+    int dist, steps, step_x, step_z;
+    int cx, cz, k;
+
+    if (current_map == 11)
+        return 1;
+
+    tx1 = X1 >> 8;
+    tz1 = Z1 >> 8;
+    if (tx1 < 0 || tx1 >= MAP_TILE_WIDTH || tz1 < 0 || tz1 >= MAP_TILE_HEIGHT)
+        return 1;
+    if ((game_my_big_map[(tz1 << 7) + tx1].Flags2 & 0x5) == 0)
+        return 1;
+
+    tx2 = X2 >> 8;
+    tz2 = Z2 >> 8;
+    if (tx2 < 0 || tx2 >= MAP_TILE_WIDTH || tz2 < 0 || tz2 >= MAP_TILE_HEIGHT)
+        return 1;
+    if ((game_my_big_map[(tz2 << 7) + tx2].Flags2 & 0x5) == 0)
+        return 1;
+
+    dx = X2 - X1;
+    dz = Z2 - Z1;
+    if ((dx | dz) == 0)
+        return 0;
+
+    adx = abs(dx);
+    adz = abs(dz);
+    if (adx >= adz) {
+        big = adx;
+        small = adz;
+    } else {
+        big = adz;
+        small = adx;
+    }
+    dist = big - (big >> 5) - (big >> 7) + (small >> 2) + (small >> 3) + (small >> 6);
+    steps = dist >> 4;
+    if (steps == 0)
+        return 0;
+
+    step_x = dx / steps;
+    step_z = dz / steps;
+    cx = X1;
+    cz = Z1;
+    for (k = 0; k <= steps; k++) {
+        int ctx = cx >> 8;
+        int ctz = cz >> 8;
+        if (ctx < 0 || ctx >= MAP_TILE_WIDTH || ctz < 0 || ctz >= MAP_TILE_HEIGHT)
+            return 1;
+        if ((game_my_big_map[(ctz << 7) + ctx].Flags2 & 0x5) == 0)
+            return 1;
+        cx += step_x;
+        cz += step_z;
+    }
+    return 0;
+}
+
+static short snap_coords_to_col_vect(short *p_x, short *p_z, const struct ColVect *p_cv)
+{
+    int dx, dz;
+
+    dx = *p_x - p_cv->X1;
+    dz = *p_z - p_cv->Z1;
+    if (dx * dx + dz * dz < 0x400) {
+        *p_x -= (short)dx;
+        *p_z -= (short)dz;
+        return 1;
+    }
+
+    dx = *p_x - p_cv->X2;
+    dz = *p_z - p_cv->Z2;
+    if (dx * dx + dz * dz < 0x400) {
+        *p_x -= (short)dx;
+        *p_z -= (short)dz;
+        return 1;
+    }
+    return 0;
+}
+
+static short collide_coords_on_tile(short *p_x, short *p_z, int tx, int tz)
+{
+    ushort col;
+    int i;
+
+    if (tx < 0 || tx >= MAP_TILE_WIDTH || tz < 0 || tz >= MAP_TILE_HEIGHT)
+        return 0;
+
+    col = game_my_big_map[(tz << 7) + tx].ColHead;
+    for (i = 0; i < 200 && col != 0; i++) {
+        struct ColVectList *p_cvl = &game_col_vects_list[col];
+        if (snap_coords_to_col_vect(p_x, p_z, &game_col_vects[p_cvl->Vect]) != 0)
+            return 1;
+        col = p_cvl->NextColList & 0x7FFF;
+    }
+    return 0;
 }
 
 short collide_coords(short *p_X, short *p_Y, short *p_Z)
 {
+#if 0
     short ret;
     asm volatile ("call ASM_collide_coords\n"
         : "=r" (ret) : "a" (p_X), "d" (p_Y), "b" (p_Z));
     return ret;
+#endif
+    int off_x = 0;
+    int off_z = 0;
+    int sub_x, sub_z;
+    int tx, tz;
+
+    (void)p_Y;
+
+    sub_x = (*p_X) & 0xFF;
+    if (sub_x < 0x40)
+        off_x = -1;
+    else if (sub_x > 0xC0)
+        off_x = 1;
+
+    sub_z = (*p_Z) & 0xFF;
+    if (sub_z < 0x40)
+        off_z = -1;
+    else if (sub_z > 0xC0)
+        off_z = 1;
+
+    tx = (*p_X) >> 8;
+    tz = (*p_Z) >> 8;
+
+    if (collide_coords_on_tile(p_X, p_Z, tx, tz))
+        return 1;
+    if (off_x != 0 && collide_coords_on_tile(p_X, p_Z, tx + off_x, tz))
+        return 1;
+    if (off_z != 0 && collide_coords_on_tile(p_X, p_Z, tx, tz + off_z))
+        return 1;
+    if (off_x != 0 && off_z != 0 && collide_coords_on_tile(p_X, p_Z, tx + off_x, tz + off_z))
+        return 1;
+    return 0;
 }
 
 void thin_wall_at_line(int X1, int Y1, int Z1, int X2, int Y2, int Z2, short face, ushort colt, ubyte pass)
