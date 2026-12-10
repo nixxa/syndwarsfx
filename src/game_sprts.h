@@ -170,6 +170,10 @@ TbResult load_sprites_small2_font(ubyte **pp_buf,
 void setup_sprites_small2_font(void);
 void reset_sprites_small2_font(void);
 
+void set_loaded_font_meta(const struct TbSprite *p_font, short styleno, short detail);
+TbBool get_loaded_font_meta(const struct TbSprite *p_font, short *p_style, short *p_detail);
+const struct TbSprite *find_loaded_font_for_sprite(const struct TbSprite *p_spr);
+
 /** Loads and sets up multicolor sprites for currently set TrenchcoatPreference.
  */
 TbResult load_multicolor_sprites(const char *dir);

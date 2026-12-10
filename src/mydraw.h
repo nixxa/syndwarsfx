@@ -46,6 +46,8 @@ extern ubyte byte_197160;
  */
 int menu_ui_scale(void);
 int menu_ui_mul(int design_px);
+int menu_font_draw_units(const struct TbSprite *p_font);
+int menu_font_yshift(const struct TbSprite *p_font, uchar c);
 
 u32 my_str_len(const char *t);
 int font_word_length(const char *text);

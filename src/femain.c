@@ -1112,7 +1112,39 @@ TbResult load_all_sprites_purple_mode(void)
     TbResult tret, ret;
     short max_detail;
 
+    int ui_scale;
+    short med_style = 0, med_det = 1;
+    short big_style = 1, big_det = 2;
+    short smed_style = 1, smed_det = 0;
+    short med2_style = 2, med2_det = 1;
+    short sml2_style = 2, sml2_det = 0;
+    short sml_det = 0;
+
     max_detail = 0;//UNKN_sprites_scale / 2;
+    ui_scale = menu_ui_scale();
+    if (ui_scale >= 4) {
+        med_style = 0; med_det = 7;
+        big_style = 0; big_det = 15;
+        smed_style = 1; smed_det = 2;
+        med2_style = 2; med2_det = 7;
+        sml2_style = 2; sml2_det = 3;
+        sml_det = 3;
+    } else if (ui_scale == 3) {
+        med_style = 0; med_det = 3;
+        big_style = 0; big_det = 7;
+        smed_style = 0; smed_det = 3;
+        med2_style = 2; med2_det = 3;
+        sml2_style = 2; sml2_det = 2;
+        sml_det = 2;
+    } else if (ui_scale == 2) {
+        med_style = 0; med_det = 3;
+        big_style = 0; big_det = 7;
+        smed_style = 0; smed_det = 2;
+        med2_style = 2; med2_det = 3;
+        sml2_style = 2; sml2_det = 1;
+        sml_det = 1;
+    }
+
     p_buf = (ubyte *)&purple_draw_list[750];
     tret = Lb_OK;
 
@@ -1136,27 +1168,27 @@ TbResult load_all_sprites_purple_mode(void)
     if (tret == Lb_OK)
         tret = ret;
 
-    ret = load_sprites_med_font(&p_buf, pinfo->directory, 0, max_detail + 1);
+    ret = load_sprites_med_font(&p_buf, pinfo->directory, med_style, med_det);
     if (tret == Lb_OK)
         tret = ret;
 
-    ret = load_sprites_big_font(&p_buf, pinfo->directory, 1, max_detail + 2);
+    ret = load_sprites_big_font(&p_buf, pinfo->directory, big_style, big_det);
     if (tret == Lb_OK)
         tret = ret;
 
-    ret = load_sprites_small_med_font(&p_buf, pinfo->directory, 1, max_detail + 0);
+    ret = load_sprites_small_med_font(&p_buf, pinfo->directory, smed_style, smed_det);
     if (tret == Lb_OK)
         tret = ret;
 
-    ret = load_sprites_med2_font(&p_buf, pinfo->directory, 2, max_detail + 1);
+    ret = load_sprites_med2_font(&p_buf, pinfo->directory, med2_style, med2_det);
     if (tret == Lb_OK)
         tret = ret;
 
-    ret = load_sprites_small2_font(&p_buf, pinfo->directory, 2, max_detail + 0);
+    ret = load_sprites_small2_font(&p_buf, pinfo->directory, sml2_style, sml2_det);
     if (tret == Lb_OK)
         tret = ret;
 
-    ret = load_sprites_small_font_up_to(pinfo->directory, max_detail + 0);
+    ret = load_sprites_small_font_up_to(pinfo->directory, sml_det);
     if (tret == Lb_OK)
         tret = ret;
 
@@ -1172,6 +1204,8 @@ TbResult load_all_sprites_purple_mode(void)
     // No pointer stored to frame buffer - use back_buffer minus size
     p_buf += cryo_cyborg_part_buf_max_size();
     back_buffer = p_buf;
+    LOGSYNC("Loaded purple sprites ui_scale=%d used=%lu avail=%u", ui_scale,
+      (ulong)(back_buffer - (ubyte *)scratch_malloc_mem), scratch_malloc_size);
 
     setup_sprites_fe_icons();
     setup_sprites_wepicons();

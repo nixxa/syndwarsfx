@@ -32,6 +32,7 @@
 #include "poly.h"
 
 #include "display.h"
+#include "game_sprts.h"
 #include "guiboxes.h"
 #include "mydraw.h"
 #include "swlog.h"
@@ -319,9 +320,11 @@ static void draw_holo_sprite(struct DISprite *p_pdsprite)
     p_spr = p_pdsprite->Sprite;
     lbDisplay.DrawColour = p_pdsprite->Colour;
     {
+        const struct TbSprite *p_font;
         int units;
 
-        units = 16 * menu_ui_scale();
+        p_font = find_loaded_font_for_sprite(p_spr);
+        units = (p_font != NULL) ? menu_font_draw_units(p_font) : (16 * menu_ui_scale());
         if ((lbDisplay.DrawFlags & Lb_TEXT_ONE_COLOR) != 0) {
             if (units == 16)
                 LbSpriteDrawOneColour(x, y, p_spr, lbDisplay.DrawColour);
@@ -333,18 +336,18 @@ static void draw_holo_sprite(struct DISprite *p_pdsprite)
             else
                 LbSpriteDrawResized(x, y, units, p_spr);
         }
-    }
 
-    if ((lbDisplay.DrawFlags & 0x8000) != 0)
-    {
-        short w, h;
-        short shift_w, shift_h;
+        if ((lbDisplay.DrawFlags & 0x8000) != 0)
+        {
+            short w, h;
+            short shift_w, shift_h;
 
-        w = p_spr->SWidth * menu_ui_scale();
-        h = p_spr->SHeight * menu_ui_scale();
-        shift_w = (w >> 1);
-        shift_h = (h >> 1);
-        screen_hotspot_add(x + shift_w, y + shift_h);
+            w = (p_spr->SWidth * units) / 16;
+            h = (p_spr->SHeight * units) / 16;
+            shift_w = (w >> 1);
+            shift_h = (h >> 1);
+            screen_hotspot_add(x + shift_w, y + shift_h);
+        }
     }
 }
 

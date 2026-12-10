@@ -508,37 +508,14 @@ void draw_unkn20_subfunc_01(int x, int y, char *text, ubyte a4)
             }
             spr = LbFontCharSprite(lbFontPtr, ch);
             w = (spr != NULL) ? spr->SWidth : LbSprFontCharWidth(lbFontPtr, ch);
-            dx = (w * s) >> 1;
+            dx = ((w * menu_font_draw_units(lbFontPtr)) / 16) >> 1;
             if (ch != ' ')
                 break;
             scr_y += 3 * a4 * s;
         }
 
-        if (lbFontPtr == small_font || lbFontPtr == small2_font)
-        {
-            dy = 1;
-        }
-        else if (lbFontPtr == small_med_font)
-        {
-            if (ch >= 'a' && ch <= 'z') {
-                dy = 0;
-            } else {
-                dy = 2;
-            }
-        }
-        else if (lbFontPtr == med_font || lbFontPtr == med2_font)
-        {
-            dy = 2;
-        }
-        else if (lbFontPtr == big_font)
-        {
-            dy = 4;
-        }
-        else
-        {
-            dy = 0;
-        }
-        draw_sprite_purple_list(scr_x - dx, scr_y - dy * s, spr);
+        dy = menu_font_yshift(lbFontPtr, ch);
+        draw_sprite_purple_list(scr_x - dx, scr_y - dy, spr);
         scr_y += a4 * s + my_char_height(ch);
     }
 }

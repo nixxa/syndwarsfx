@@ -70,6 +70,77 @@ struct TbSprite *big_font;
 struct TbSprite *big_font_end;
 ubyte *big_font_data;
 
+struct FontSpriteMeta {
+    short styleno;
+    short detail;
+};
+
+static struct FontSpriteMeta loaded_font_meta[6] = {
+    { 0, 0 }, /* small_font */
+    { 2, 0 }, /* small2_font */
+    { 1, 0 }, /* small_med_font */
+    { 0, 1 }, /* med_font */
+    { 2, 1 }, /* med2_font */
+    { 1, 2 }, /* big_font */
+};
+
+static int font_meta_slot_index(const struct TbSprite *p_font)
+{
+    if (p_font == small_font && small_font != NULL)
+        return 0;
+    if (p_font == small2_font && small2_font != NULL)
+        return 1;
+    if (p_font == small_med_font && small_med_font != NULL)
+        return 2;
+    if (p_font == med_font && med_font != NULL)
+        return 3;
+    if (p_font == med2_font && med2_font != NULL)
+        return 4;
+    if (p_font == big_font && big_font != NULL)
+        return 5;
+    return -1;
+}
+
+void set_loaded_font_meta(const struct TbSprite *p_font, short styleno, short detail)
+{
+    int idx = font_meta_slot_index(p_font);
+    if (idx >= 0) {
+        loaded_font_meta[idx].styleno = styleno;
+        loaded_font_meta[idx].detail = detail;
+    }
+}
+
+TbBool get_loaded_font_meta(const struct TbSprite *p_font, short *p_style, short *p_detail)
+{
+    int idx = font_meta_slot_index(p_font);
+    if (idx < 0)
+        return false;
+    if (p_style != NULL)
+        *p_style = loaded_font_meta[idx].styleno;
+    if (p_detail != NULL)
+        *p_detail = loaded_font_meta[idx].detail;
+    return true;
+}
+
+const struct TbSprite *find_loaded_font_for_sprite(const struct TbSprite *p_spr)
+{
+    if (p_spr == NULL)
+        return NULL;
+    if (small_font != NULL && p_spr >= small_font && p_spr < small_font_end)
+        return small_font;
+    if (small2_font != NULL && p_spr >= small2_font && p_spr < small2_font_end)
+        return small2_font;
+    if (small_med_font != NULL && p_spr >= small_med_font && p_spr < small_med_font_end)
+        return small_med_font;
+    if (med_font != NULL && p_spr >= med_font && p_spr < med_font_end)
+        return med_font;
+    if (med2_font != NULL && p_spr >= med2_font && p_spr < med2_font_end)
+        return med2_font;
+    if (big_font != NULL && p_spr >= big_font && p_spr < big_font_end)
+        return big_font;
+    return NULL;
+}
+
 struct TbSprite *fe_icons_sprites;
 struct TbSprite *fe_icons_sprites_end;
 ubyte *fe_icons_sprites_data;
@@ -323,28 +394,44 @@ void reset_sprites_fe_mouse_pointers(void)
     LbSpriteReset(fe_mouseptr_sprites, fe_mouseptr_sprites_end, fe_mouseptr_sprites_data);
 }
 
-TbResult load_sprites_med_font(ubyte **pp_buf,
-  const char *dir, short styleno, short max_detail)
+static TbResult load_sprites_font_common(ubyte **pp_buf, const char *dir,
+  struct TbSprite **pp_spr, struct TbSprite **pp_spr_end, ubyte **pp_data,
+  short styleno, short max_detail)
 {
     ubyte *p_buf;
     ushort min_sprites;
+    ulong max_dat;
+    short loaded_scale;
     TbResult ret;
 
     min_sprites = 224;
     p_buf = *pp_buf;
-    med_font = (struct TbSprite *)p_buf;
+    *pp_spr = (struct TbSprite *)p_buf;
     p_buf += min_sprites * sizeof(struct TbSprite);
-    med_font_end = (struct TbSprite *)p_buf;
-    med_font_data = p_buf;
-    p_buf += min_sprites * 4096 * (max_detail + 1) * (max_detail + 1);
+    *pp_spr_end = (struct TbSprite *)p_buf;
+    *pp_data = p_buf;
+    max_dat = (ulong)min_sprites * 2048 * (max_detail + 1);
+    if (max_dat > 2048 * 1024)
+        max_dat = 2048 * 1024;
+    p_buf += max_dat;
 
-    ret = load_any_sprites_up_to(dir, "fontc", min_sprites, med_font, med_font_end,
-      med_font_data, &p_buf, NULL, styleno, max_detail);
+    loaded_scale = 1;
+    ret = load_any_sprites_up_to(dir, "fontc", min_sprites, *pp_spr, *pp_spr_end,
+      *pp_data, &p_buf, &loaded_scale, styleno, max_detail);
 
-    if (ret != Lb_FAIL)
+    if (ret != Lb_FAIL) {
         *pp_buf = p_buf;
+        set_loaded_font_meta(*pp_spr, styleno, loaded_scale - 1);
+    }
 
     return ret;
+}
+
+TbResult load_sprites_med_font(ubyte **pp_buf,
+  const char *dir, short styleno, short max_detail)
+{
+    return load_sprites_font_common(pp_buf, dir,
+      &med_font, &med_font_end, &med_font_data, styleno, max_detail);
 }
 
 void setup_sprites_med_font(void)
@@ -360,25 +447,8 @@ void reset_sprites_med_font(void)
 TbResult load_sprites_big_font(ubyte **pp_buf,
   const char *dir, short styleno, short max_detail)
 {
-    ubyte *p_buf;
-    ushort min_sprites;
-    TbResult ret;
-
-    min_sprites = 224;
-    p_buf = *pp_buf;
-    big_font = (struct TbSprite *)p_buf;
-    p_buf += min_sprites * sizeof(struct TbSprite);
-    big_font_end = (struct TbSprite *)p_buf;
-    big_font_data = p_buf;
-    p_buf += min_sprites * 4096 * (max_detail + 1) * (max_detail + 1);
-
-    ret = load_any_sprites_up_to(dir, "fontc", min_sprites, big_font, big_font_end,
-      big_font_data, &p_buf, NULL, styleno, max_detail);
-
-    if (ret != Lb_FAIL)
-        *pp_buf = p_buf;
-
-    return ret;
+    return load_sprites_font_common(pp_buf, dir,
+      &big_font, &big_font_end, &big_font_data, styleno, max_detail);
 }
 
 void setup_sprites_big_font(void)
@@ -394,9 +464,15 @@ void reset_sprites_big_font(void)
 TbResult load_sprites_small_font_up_to(const char *dir, short max_detail)
 {
     ubyte *loc_data_end = small_font_data_end;
+    short loaded_scale = 1;
     const short styleno = 0;
-    return load_any_sprites_up_to(dir, "fontc", 224, small_font, small_font_end,
-      small_font_data, &loc_data_end, NULL, styleno, max_detail);
+    TbResult ret;
+
+    ret = load_any_sprites_up_to(dir, "fontc", 224, small_font, small_font_end,
+      small_font_data, &loc_data_end, &loaded_scale, styleno, max_detail);
+    if (ret != Lb_FAIL)
+        set_loaded_font_meta(small_font, styleno, loaded_scale - 1);
+    return ret;
 }
 
 void setup_sprites_small_font(void)
@@ -412,25 +488,8 @@ void reset_sprites_small_font(void)
 TbResult load_sprites_small_med_font(ubyte **pp_buf,
   const char *dir, short styleno, short max_detail)
 {
-    ubyte *p_buf;
-    ushort min_sprites;
-    TbResult ret;
-
-    min_sprites = 224;
-    p_buf = *pp_buf;
-    small_med_font = (struct TbSprite *)p_buf;
-    p_buf += min_sprites * sizeof(struct TbSprite);
-    small_med_font_end = (struct TbSprite *)p_buf;
-    small_med_font_data = p_buf;
-    p_buf += min_sprites * 4096 * (max_detail + 1) * (max_detail + 1);
-
-    ret = load_any_sprites_up_to(dir, "fontc", min_sprites, small_med_font, small_med_font_end,
-      small_med_font_data, &p_buf, NULL, styleno, max_detail);
-
-    if (ret != Lb_FAIL)
-        *pp_buf = p_buf;
-
-    return ret;
+    return load_sprites_font_common(pp_buf, dir,
+      &small_med_font, &small_med_font_end, &small_med_font_data, styleno, max_detail);
 }
 
 void setup_sprites_small_med_font(void)
@@ -446,25 +505,8 @@ void reset_sprites_small_med_font(void)
 TbResult load_sprites_med2_font(ubyte **pp_buf,
   const char *dir, short styleno, short max_detail)
 {
-    ubyte *p_buf;
-    ushort min_sprites;
-    TbResult ret;
-
-    min_sprites = 224;
-    p_buf = *pp_buf;
-    med2_font = (struct TbSprite *)p_buf;
-    p_buf += min_sprites * sizeof(struct TbSprite);
-    med2_font_end = (struct TbSprite *)p_buf;
-    med2_font_data = p_buf;
-    p_buf += min_sprites * 4096 * (max_detail + 1) * (max_detail + 1);
-
-    ret = load_any_sprites_up_to(dir, "fontc", min_sprites, med2_font, med2_font_end,
-      med2_font_data, &p_buf, NULL, styleno, max_detail);
-
-    if (ret != Lb_FAIL)
-        *pp_buf = p_buf;
-
-    return ret;
+    return load_sprites_font_common(pp_buf, dir,
+      &med2_font, &med2_font_end, &med2_font_data, styleno, max_detail);
 }
 
 void setup_sprites_med2_font(void)
@@ -480,25 +522,8 @@ void reset_sprites_med2_font(void)
 TbResult load_sprites_small2_font(ubyte **pp_buf,
   const char *dir, short styleno, short max_detail)
 {
-    ubyte *p_buf;
-    ushort min_sprites;
-    TbResult ret;
-
-    min_sprites = 224;
-    p_buf = *pp_buf;
-    small2_font = (struct TbSprite *)p_buf;
-    p_buf += min_sprites * sizeof(struct TbSprite);
-    small2_font_end = (struct TbSprite *)p_buf;
-    small2_font_data = p_buf;
-    p_buf += min_sprites * 4096 * (max_detail + 1) * (max_detail + 1);
-
-    ret = load_any_sprites_up_to(dir, "fontc", min_sprites, small2_font, small2_font_end,
-      small2_font_data, &p_buf, NULL, styleno, max_detail);
-
-    if (ret != Lb_FAIL)
-        *pp_buf = p_buf;
-
-    return ret;
+    return load_sprites_font_common(pp_buf, dir,
+      &small2_font, &small2_font_end, &small2_font_data, styleno, max_detail);
 }
 
 void setup_sprites_small2_font(void)
