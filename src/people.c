@@ -1325,7 +1325,8 @@ void path_free_linked_list(ushort first_path)
         my_paths[path].Next = free_head;
         free_head = path;
         path = tmpath;
-        count--;
+        if (count > 0)
+            count--;
     }
     path_count = count;
     head_my_path = free_head;
@@ -4453,13 +4454,14 @@ static void log_follow_path_fail(struct Thing *p_person, struct Thing *p_target,
     slot->last_turn = gameturn;
 
     kind = ((p_person->Flag & TngF_PlayerAgent) != 0) ? "agent" : "persuaded";
-    LOGSYNC_F("follow path fail (%s) turn=%lu thing=%d(%s) pos=(%d,%d) face=%d -> target=%d pos=(%d,%d) face=%d triA=%ld triB=%ld path=%d flag=0x%lx flag2=0x%lx",
+    LOGSYNC_F("follow path fail (%s) turn=%lu thing=%d(%s) pos=(%d,%d) face=%d -> target=%d pos=(%d,%d) face=%d triA=%ld triB=%ld path=%d pcnt=%u flag=0x%lx flag2=0x%lx",
       builder, (ulong)gameturn, (int)p_person->ThingOffset, kind,
       (int)PRCCOORD_TO_MAPCOORD(p_person->X), (int)PRCCOORD_TO_MAPCOORD(p_person->Z),
       (int)p_person->U.UPerson.OnFace, (int)p_target->ThingOffset,
       (int)PRCCOORD_TO_MAPCOORD(p_target->X), (int)PRCCOORD_TO_MAPCOORD(p_target->Z),
       (int)p_target->U.UPerson.OnFace, (long)tree_triA, (long)tree_triB,
-      (int)p_person->U.UPerson.PathIndex, (ulong)p_person->Flag, (ulong)p_person->Flag2);
+      (int)p_person->U.UPerson.PathIndex, (uint)path_count,
+      (ulong)p_person->Flag, (ulong)p_person->Flag2);
 }
 
 static void log_follow_stall(struct Thing *p_person, struct Thing *p_lead,
@@ -4555,9 +4557,10 @@ static ubyte do_next_navigate_index(struct Thing *p_person)
 
     path = (ushort)p_person->U.UPerson.PathIndex;
     p_person->PathOffset++;
-    path_count--;
 
     if (p_person->PathOffset >= my_paths[path].Flag) {
+        if (path_count > 0)
+            path_count--;
         my_paths[path].Next = head_my_path;
         my_paths[path].Flag = 0;
         head_my_path = path;
@@ -4568,6 +4571,8 @@ static ubyte do_next_navigate_index(struct Thing *p_person)
     if ((p_person->PathOffset & 3) == 0) {
         ushort next;
 
+        if (path_count > 0)
+            path_count--;
         next = my_paths[path].Next;
         my_paths[path].Flag = 0;
         my_paths[path].Next = head_my_path;
