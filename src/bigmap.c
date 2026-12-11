@@ -258,14 +258,13 @@ ushort floor_texture_at_point(MapCoord cor_x, MapCoord cor_z)
 
 int alt_at_point(short x, short z)
 {
-#if 1
+#if 0
     int ret;
     asm volatile ("call ASM_alt_at_point\n"
         : "=r" (ret) : "a" (x), "d" (z));
     return ret;
 #else
-    struct MyMapElement *p_mapel;
-    short tile_x, tile_z;
+    short tile_x, tile_z, nx_x, nx_z;
     int alt0, alt1, alt2, alt3;
 
     tile_x = MAPCOORD_TO_TILE(x);
@@ -276,29 +275,13 @@ int alt_at_point(short x, short z)
     if ((tile_z < 0) || (tile_z >= MAP_TILE_HEIGHT))
         return 0;
 
-    p_mapel = &game_my_big_map[MAP_TILE_WIDTH * (tile_z) + (tile_x)];
-    alt0 = p_mapel->Alt;
+    nx_x = (tile_x == MAP_TILE_WIDTH - 1) ? tile_x : (tile_x + 1);
+    nx_z = (tile_z == MAP_TILE_HEIGHT - 1) ? tile_z : (tile_z + 1);
 
-    if (tile_x == MAP_TILE_WIDTH - 1) {
-        p_mapel = &game_my_big_map[MAP_TILE_WIDTH * (tile_z) + (tile_x)];
-    } else {
-        p_mapel = &game_my_big_map[MAP_TILE_WIDTH * (tile_z) + (tile_x+1)];
-    }
-    alt1 = p_mapel->Alt;
-
-    if (tile_z == MAP_TILE_HEIGHT - 1) {
-        p_mapel = &game_my_big_map[MAP_TILE_WIDTH * (tile_z) + (tile_x)];
-    } else {
-        p_mapel = &game_my_big_map[MAP_TILE_WIDTH * (tile_z+1) + (tile_x)];
-    }
-    alt2 = p_mapel->Alt;
-
-    if (tile_z == MAP_TILE_HEIGHT - 1) {
-        alt3 = alt1;
-    } else {
-        p_mapel = &game_my_big_map[MAP_TILE_WIDTH * (tile_z+1) + (tile_x+1)];
-        alt3 = p_mapel->Alt;
-    }
+    alt0 = game_my_big_map[MAP_TILE_WIDTH * tile_z + tile_x].Alt;
+    alt1 = game_my_big_map[MAP_TILE_WIDTH * tile_z + nx_x].Alt;
+    alt2 = game_my_big_map[MAP_TILE_WIDTH * nx_z + tile_x].Alt;
+    alt3 = game_my_big_map[MAP_TILE_WIDTH * nx_z + nx_x].Alt;
 
     if (alt1 != alt0 || alt0 != alt2 || alt2 != alt3)
     {

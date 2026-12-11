@@ -1367,12 +1367,53 @@ void set_person_animmode_walk(struct Thing *p_person)
     p_person->Speed = calc_person_speed(p_person);
 }
 
+static int map_floor_alt_at_coord(int cor_x, int cor_z)
+{
+    int tile_x, tile_z, nx_x, nx_z;
+    int alt0, alt1, alt2, alt3;
+
+    tile_x = cor_x >> 8;
+    tile_z = cor_z >> 8;
+    nx_x = (tile_x < MAP_TILE_WIDTH - 1) ? (tile_x + 1) : tile_x;
+    nx_z = (tile_z < MAP_TILE_HEIGHT - 1) ? (tile_z + 1) : tile_z;
+
+    alt0 = game_my_big_map[MAP_TILE_WIDTH * tile_z + tile_x].Alt;
+    alt1 = game_my_big_map[MAP_TILE_WIDTH * tile_z + nx_x].Alt;
+    alt2 = game_my_big_map[MAP_TILE_WIDTH * nx_z + tile_x].Alt;
+    alt3 = game_my_big_map[MAP_TILE_WIDTH * nx_z + nx_x].Alt;
+
+    if ((alt1 != alt0) || (alt0 != alt2) || (alt2 != alt3))
+    {
+        int sub_x = cor_x & 0xff;
+        int sub_z = cor_z & 0xff;
+        if (sub_x + sub_z >= 256)
+            alt0 = alt3 + (((alt2 - alt3) * (256 - sub_x)) >> 8)
+                        + (((alt1 - alt3) * (256 - sub_z)) >> 8);
+        else
+            alt0 = alt0 + (((alt1 - alt0) * sub_x) >> 8)
+                        + (((alt2 - alt0) * sub_z) >> 8);
+    }
+    return alt0;
+}
+
 int check_col_collision_floor(int cor_x, int cor_y, int cor_z)
 {
+#if 0
     int ret;
     asm volatile ("call ASM_check_col_collision_floor\n"
         : "=r" (ret) : "a" (cor_x), "d" (cor_y), "b" (cor_z));
     return ret;
+#endif
+    int tile_x = cor_x >> 8;
+    int tile_z = cor_z >> 8;
+
+    if ((tile_x < 0) || (tile_x >= MAP_TILE_WIDTH)
+     || (tile_z < 0) || (tile_z >= MAP_TILE_HEIGHT))
+        return 0;
+
+    if (map_floor_alt_at_coord(cor_x, cor_z) > cor_y)
+        return -1;
+    return 0;
 }
 
 short do_vect_colide(struct MyMapElement *p_me, int x1, int y1, int z1, int x2, int y2, int z2)
@@ -5094,26 +5135,100 @@ void person_go_sleep(struct Thing *p_person)
     }
 }
 
+short do_move_colide(struct Thing *p_person, int dx, int dz, struct MyMapElement *p_mapel);
+
 ubyte vector_in_way(struct Thing *p_thing, int dx, int dz)
 {
-#if 1
+#if 0
     ubyte ret;
     asm volatile (
       "call ASM_vector_in_way\n"
         : "=r" (ret) : "a" (p_thing), "d" (dx), "b" (dz));
     return ret;
 #endif
+    int x, z, adx, adz, big, small, dist, steps;
+    int step_x, step_z, i;
+
+    x = PRCCOORD_TO_MAPCOORD(p_thing->X);
+    z = PRCCOORD_TO_MAPCOORD(p_thing->Z);
+    adx = (dx < 0) ? -dx : dx;
+    adz = (dz < 0) ? -dz : dz;
+    if (adx < adz) {
+        big = adz;
+        small = adx;
+    } else {
+        big = adx;
+        small = adz;
+    }
+    dist = big - (big >> 5) - (big >> 7)
+         + (small >> 2) + (small >> 3) + (small >> 6) + (small >> 7);
+    steps = (dist >> 6) + 1;
+    step_x = dx / steps;
+    step_z = dz / steps;
+
+    for (i = 0; i <= steps; i++)
+    {
+        int tx = x >> 8;
+        int tz = z >> 8;
+        struct MyMapElement *p_mapel;
+
+        if ((tx < 0) || (tx >= MAP_TILE_WIDTH)
+         || (tz < 0) || (tz >= MAP_TILE_HEIGHT))
+            return 0;
+        p_mapel = &game_my_big_map[MAP_TILE_WIDTH * tz + tx];
+        if (do_move_colide(p_thing, dx << 8, dz << 8, p_mapel) != 0)
+            return 0;
+        x += step_x;
+        z += step_z;
+    }
+    return 1;
 }
 
 ushort check_col_collision(int x, int y, int z)
 {
-#if 1
+#if 0
     ushort ret;
     asm volatile (
       "call ASM_check_col_collision\n"
         : "=r" (ret) : "a" (x), "d" (y), "b" (z));
     return ret;
 #endif
+    int tile_x, tile_z, sub_x, sub_z, qb, bit;
+    ushort ccol;
+    struct MyMapElement *p_mapel;
+    uint hit;
+
+    tile_x = x >> 8;
+    tile_z = z >> 8;
+    if ((tile_x < 0) || (tile_x >= MAP_TILE_WIDTH)
+     || (tile_z < 0) || (tile_z >= MAP_TILE_HEIGHT))
+        return 0;
+
+    if (map_floor_alt_at_coord(x, z) > y)
+        return (ushort)-1;
+
+    p_mapel = &game_my_big_map[MAP_TILE_WIDTH * tile_z + tile_x];
+    ccol = p_mapel->ColumnHead & 0x0FFF;
+    if (ccol == 0)
+        return 0;
+
+    sub_x = x & 0xff;
+    sub_z = z & 0xff;
+    if (sub_x > 0x7f)
+        qb = (sub_z > 0x7f) ? 2 : 1;
+    else
+        qb = (sub_z > 0x7f) ? 3 : 0;
+
+    bit = ((y << 3) - (((int)p_mapel->Alt) << 3)) >> 7;
+    if (bit < 0)
+        bit = 0;
+    if (bit > 31)
+        return 0;
+
+    hit = game_col_columns[ccol].QBits[qb] & (3u << bit);
+    if (hit == 0)
+        return 0;
+    return ((ushort)hit != 0) ? (ushort)hit : 1;
 }
 
 ThingIdx thing_collide_with_thing_when_moved_by(struct Thing *p_person, short sh_x, short sh_z)
@@ -5330,7 +5445,8 @@ ubyte person_leave_vehicle(struct Thing *p_person, struct Thing *p_vehicle)
       }
       p_person->X += sh_x << 8;
       p_person->Z += sh_z << 8;
-      if ((p_person->X >> 8) >= MAP_COORD_WIDTH || (p_person->Z >> 8) >= MAP_COORD_HEIGHT)
+      if ((p_person->X < 0) || ((p_person->X >> 8) >= MAP_COORD_WIDTH)
+       || (p_person->Z < 0) || ((p_person->Z >> 8) >= MAP_COORD_HEIGHT))
       {
           p_person->X -= (sh_x << 8);
           p_person->Z -= (sh_z << 8);
@@ -5343,10 +5459,13 @@ ubyte person_leave_vehicle(struct Thing *p_person, struct Thing *p_vehicle)
 
       tile_z = (p_person->Z >> 16);
       tile_x = (p_person->X >> 16);
-      p_mapel = &game_my_big_map[MAP_TILE_WIDTH * tile_z + tile_x];
-
-      if (((p_mapel->Flags2 & MEF2_Unkn01) != 0) && can_move)
-          can_move = 0;
+      if ((tile_x >= 0) && (tile_x < MAP_TILE_WIDTH)
+       && (tile_z >= 0) && (tile_z < MAP_TILE_HEIGHT))
+      {
+          p_mapel = &game_my_big_map[MAP_TILE_WIDTH * tile_z + tile_x];
+          if (((p_mapel->Flags2 & MEF2_Unkn01) != 0) && can_move)
+              can_move = 0;
+      }
 
       if ((p_person->Flag2 & TgF2_ExistsOffMap) == 0)
           add_node_thing(p_person->ThingOffset);

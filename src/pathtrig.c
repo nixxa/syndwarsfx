@@ -154,7 +154,7 @@ TbBool triangle_contains8(int tri, int x, int y)
     TrFineCoord pt1_x, pt1_y;
     TrFineCoord pt2_x, pt2_y;
 
-    if ((tri < 0) || (tri >= triangulation[0].ix_Triangles))
+    if ((tri < 0) || (tri >= triangulation[0].max_Triangles))
         return false;
 
     p_tri = &triangulation[0].Triangles[tri];
@@ -542,7 +542,7 @@ static int edge_points8(int tri1, int tri2, s32 *ax8, s32 *ay8, s32 *bx8, s32 *b
     struct TrTriangle *p_tri;
     struct TrPoint *p_pt;
 
-    if (tri1 < 0 || tri1 >= triangulation[0].ix_Triangles)
+    if (tri1 < 0 || tri1 >= triangulation[0].max_Triangles)
         return -42;
 
     p_tri = &triangulation[0].Triangles[tri1];
@@ -822,9 +822,9 @@ static s32 triangle_route_do_unkn7(int tri_dst, int tri_src, s32 *p_treert)
     TbBool found = false;
     s32 t, len;
 
-    if (tri_dst < 0 || tri_dst >= triangulation[0].ix_Triangles || tri_dst >= 8000)
+    if (tri_dst < 0 || tri_dst >= triangulation[0].max_Triangles || tri_dst >= 8000)
         return -1;
-    if (tri_src < 0 || tri_src >= triangulation[0].ix_Triangles || tri_src >= 8000)
+    if (tri_src < 0 || tri_src >= triangulation[0].max_Triangles || tri_src >= 8000)
         return -1;
 
     tag_current++;
@@ -886,7 +886,7 @@ static s32 triangle_route_do_unkn7(int tri_dst, int tri_src, s32 *p_treert)
             if ((p_cur->enter & (1 << dir)) == 0)
                 continue;
             ntri = (dir < 3) ? p_cur->tri[dir] : p_cur->jump;
-            if (ntri < 0 || ntri >= 8000 || ntri >= triangulation[0].ix_Triangles)
+            if (ntri < 0 || ntri >= 8000 || ntri >= triangulation[0].max_Triangles)
                 continue;
             if (routeTags[ntri] == tag_current)
                 continue;
@@ -1011,7 +1011,7 @@ void path_init8_unkn3(struct Path *p_path, int ax8, int ay8, int bx8, int by8, i
     }
 
     tree_triA = triangle_findSE8(ax8, ay8);
-    if (tree_triA < 0 || tree_triA >= triangulation[0].ix_Triangles)
+    if (tree_triA < 0 || tree_triA >= triangulation[0].max_Triangles)
         tree_triA = -1;
     if (tree_triA != -1) {
         struct TrTriangle *p_tri;
@@ -1023,7 +1023,7 @@ void path_init8_unkn3(struct Path *p_path, int ax8, int ay8, int bx8, int by8, i
     }
 
     tree_triB = triangle_findSE8(bx8, by8);
-    if (tree_triB < 0 || tree_triB >= triangulation[0].ix_Triangles)
+    if (tree_triB < 0 || tree_triB >= triangulation[0].max_Triangles)
         tree_triB = -1;
     if (tree_triB != -1) {
         struct TrTriangle *p_tri;

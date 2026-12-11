@@ -661,10 +661,99 @@ void vehicle_workplace_states_finish(struct Thing *p_vehicle)
     }
 }
 
+static int bezier_octilinear_dist(int x0, int z0, int x1, int z1)
+{
+    int dx = abs(x1 - x0);
+    int dz = abs(z1 - z0);
+    return (dx > dz) ? (dx + (dz >> 1)) : (dz + (dx >> 1));
+}
+
 void VNAV_process_bezier(struct Thing *p_road)
 {
+#if 0
     asm volatile ("call ASM_VNAV_process_bezier\n"
         : : "a" (p_road));
+#endif
+    struct Thing *p_cur;
+    int prev_x, prev_z;
+    int cost;
+    short tn;
+    int steps;
+
+    if (p_road->Type != TT_BUILDING || p_road->SubType != SubTT_BLD_BEZIER_ROAD)
+        return;
+
+    if (p_road->U.UObject.PrevThing < 0) {
+        tn = -p_road->U.UObject.PrevThing;
+        if (tn < 0 || tn >= next_traffic_node)
+            return;
+        prev_x = game_traffic_nodes[tn].X;
+        prev_z = game_traffic_nodes[tn].Z;
+        cost = 0;
+        p_cur = p_road;
+
+        for (steps = 0; steps < THINGS_LIMIT; steps++) {
+            int cur_x = (p_cur->X >> 8) + 7 * (sbyte)p_cur->U.UObject.OffX;
+            int cur_z = (p_cur->Z >> 8) + 7 * (sbyte)p_cur->U.UObject.OffZ;
+            short next;
+
+            cost += bezier_octilinear_dist(prev_x, prev_z, cur_x, cur_z);
+            prev_x = cur_x;
+            prev_z = cur_z;
+
+            next = p_cur->U.UObject.NextThing;
+            if (next <= 0) {
+                short end_tn = -next;
+                if (end_tn < 0 || end_tn >= next_traffic_node)
+                    return;
+                cost += bezier_octilinear_dist(prev_x, prev_z,
+                  game_traffic_nodes[end_tn].X, game_traffic_nodes[end_tn].Z);
+                p_road->U.UObject.TNode = p_cur->U.UObject.NextThing;
+                p_road->U.UObject.Cost = (short)cost;
+                p_cur->U.UObject.TNode = p_road->U.UObject.PrevThing;
+                p_cur->U.UObject.Cost = (short)cost;
+                return;
+            }
+            if (next >= THINGS_LIMIT)
+                return;
+            p_cur = &things[next];
+        }
+    } else if (p_road->U.UObject.NextThing < 0) {
+        tn = -p_road->U.UObject.NextThing;
+        if (tn < 0 || tn >= next_traffic_node)
+            return;
+        prev_x = game_traffic_nodes[tn].X;
+        prev_z = game_traffic_nodes[tn].Z;
+        cost = 0;
+        p_cur = p_road;
+
+        for (steps = 0; steps < THINGS_LIMIT; steps++) {
+            int cur_x = (p_cur->X >> 8) - 7 * (sbyte)p_cur->U.UObject.OffX;
+            int cur_z = (p_cur->Z >> 8) - 7 * (sbyte)p_cur->U.UObject.OffZ;
+            short prev;
+
+            cost += bezier_octilinear_dist(prev_x, prev_z, cur_x, cur_z);
+            prev_x = cur_x;
+            prev_z = cur_z;
+
+            prev = p_cur->U.UObject.PrevThing;
+            if (prev <= 0) {
+                short end_tn = -prev;
+                if (end_tn < 0 || end_tn >= next_traffic_node)
+                    return;
+                cost += bezier_octilinear_dist(prev_x, prev_z,
+                  game_traffic_nodes[end_tn].X, game_traffic_nodes[end_tn].Z);
+                p_road->U.UObject.TNode = p_cur->U.UObject.PrevThing;
+                p_road->U.UObject.Cost = (short)cost;
+                p_cur->U.UObject.TNode = p_road->U.UObject.NextThing;
+                p_cur->U.UObject.Cost = (short)cost;
+                return;
+            }
+            if (prev >= THINGS_LIMIT)
+                return;
+            p_cur = &things[prev];
+        }
+    }
 }
 
 void VNAV_preprocess_bezier_turns(ulong nturns)

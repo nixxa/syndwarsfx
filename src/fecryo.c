@@ -710,6 +710,73 @@ void init_next_blokey_flic(void)
     }
 }
 
+static void blokey_blit_remap_scaled(const TbPixel *src_buf, short src_stride,
+  short w, short h, short dst_x, short dst_y, int scale, const ubyte *transmap)
+{
+    int scr_w = lbDisplay.GraphicsScreenWidth;
+    int scr_h = lbDisplay.GraphicsScreenHeight;
+    int sy, sx, ry, rx;
+
+    for (sy = 0; sy < h; sy++)
+    {
+        const TbPixel *src_row = src_buf + sy * src_stride;
+        for (ry = 0; ry < scale; ry++)
+        {
+            int py = dst_y + sy * scale + ry;
+            TbPixel *dst_row;
+            if (py < 0 || py >= scr_h)
+                continue;
+            dst_row = lbDisplay.WScreen + py * scr_w;
+            for (sx = 0; sx < w; sx++)
+            {
+                unsigned int spx_hi = ((unsigned int)src_row[sx]) << 8;
+                int bx = dst_x + sx * scale;
+                for (rx = 0; rx < scale; rx++)
+                {
+                    int px = bx + rx;
+                    if (px >= 0 && px < scr_w)
+                        dst_row[px] = transmap[dst_row[px] | spx_hi];
+                }
+            }
+        }
+    }
+}
+
+static void blokey_blit_colorkey_scaled(const TbPixel *src_buf, short src_stride,
+  short w, short h, short dst_x, short dst_y, int scale, TbPixel ckey)
+{
+    int scr_w = lbDisplay.GraphicsScreenWidth;
+    int scr_h = lbDisplay.GraphicsScreenHeight;
+    int sy, sx, ry, rx;
+
+    for (sy = 0; sy < h; sy++)
+    {
+        const TbPixel *src_row = src_buf + sy * src_stride;
+        for (ry = 0; ry < scale; ry++)
+        {
+            int py = dst_y + sy * scale + ry;
+            TbPixel *dst_row;
+            if (py < 0 || py >= scr_h)
+                continue;
+            dst_row = lbDisplay.WScreen + py * scr_w;
+            for (sx = 0; sx < w; sx++)
+            {
+                TbPixel spx = src_row[sx];
+                int bx;
+                if (spx == ckey)
+                    continue;
+                bx = dst_x + sx * scale;
+                for (rx = 0; rx < scale; rx++)
+                {
+                    int px = bx + rx;
+                    if (px >= 0 && px < scr_w)
+                        dst_row[px] = spx;
+                }
+            }
+        }
+    }
+}
+
 /** Blit cyborg parts screen background to screen and back buffer.
  *
  * Requires the additive background image to be already loaded
@@ -721,29 +788,33 @@ void blokey_bkgnd_data_to_screen(void)
 {
     TbPixel *p_inp;
     short scr_x, scr_y;
-    short h, scanln;
+    short w, h, scanln;
+    short copy_w, copy_h;
+    int s;
 
-    scr_x = cryo_blokey_box.X + 63;
-    scr_y = cryo_blokey_box.Y + 1;
-    scanln = raw_file_scanline(equip_blokey_rect[ModDPt_BKGND].Width);
+    s = menu_ui_scale();
+    scr_x = cryo_blokey_box.X + 63 * s;
+    scr_y = cryo_blokey_box.Y + 1 * s;
+    w = equip_blokey_rect[ModDPt_BKGND].Width;
+    scanln = raw_file_scanline(w);
     h = equip_blokey_rect[ModDPt_BKGND].Height;
 
     p_inp = cryo_cyborg_part_buf_ptr(ModDPt_BKGND);
 
-    LbScreenSetGraphicsWindow(scr_x, scr_y, scanln, h);
-
-    lbDisplay.DrawFlags |= Lb_SPRITE_TRANSPAR8;
-    ApScreenCopyRemap(p_inp, lbDisplay.GraphicsWindowPtr,
-        lbDisplay.GraphicsWindowHeight, appixmap.ghost_add_table);
-    lbDisplay.DrawFlags &= ~Lb_SPRITE_TRANSPAR8;
-
-    LbScreenSetGraphicsWindow(0, 0, lbDisplay.GraphicsScreenWidth,
-        lbDisplay.GraphicsScreenHeight);
+    blokey_blit_remap_scaled(p_inp, scanln, w, h, scr_x, scr_y, s,
+        appixmap.ghost_add_table);
 
     // Copy to back buffer - the back buffer should contain background shape,
     // but any mods on it should be redrawn each frame
-    LbScreenCopyBox(lbDisplay.WScreen, back_buffer,
-        scr_x, scr_y, scr_x, scr_y, scanln, h);
+    copy_w = scanln * s;
+    copy_h = h * s;
+    if (scr_x >= 0 && scr_y >= 0
+      && scr_x + copy_w <= lbDisplay.GraphicsScreenWidth
+      && scr_y + copy_h <= lbDisplay.GraphicsScreenHeight)
+    {
+        LbScreenCopyBox(lbDisplay.WScreen, back_buffer,
+            scr_x, scr_y, scr_x, scr_y, copy_w, copy_h);
+    }
 }
 
 /** Blit all color keyed cyborg parts from part buffer to screen.
@@ -751,32 +822,29 @@ void blokey_bkgnd_data_to_screen(void)
 void blokey_part_buf_static_data_to_screen(void)
 {
     short scr_base_x, scr_base_y;
+    int s;
     ubyte part;
 
-    scr_base_x = cryo_blokey_box.X + 63;
-    scr_base_y = cryo_blokey_box.Y + 1;
+    s = menu_ui_scale();
+    scr_base_x = cryo_blokey_box.X + 63 * s;
+    scr_base_y = cryo_blokey_box.Y + 1 * s;
 
     for (part = 0; part < 4; part++)
     {
         TbPixel *p_inp;
         short scr_x, scr_y;
-        short scanln, h;
+        short w, scanln, h;
 
-        scr_x = scr_base_x + equip_blokey_rect[part].X;
-        scr_y = scr_base_y + equip_blokey_rect[part].Y;
-        scanln = raw_file_scanline(equip_blokey_rect[part].Width);
+        scr_x = scr_base_x + equip_blokey_rect[part].X * s;
+        scr_y = scr_base_y + equip_blokey_rect[part].Y * s;
+        w = equip_blokey_rect[part].Width;
+        scanln = raw_file_scanline(w);
         h = equip_blokey_rect[part].Height;
 
         p_inp = cryo_cyborg_part_buf_ptr(part);
 
-        LbScreenSetGraphicsWindow(scr_x, scr_y, scanln, h);
-
-        ApScreenCopyColorKey(p_inp, lbDisplay.GraphicsWindowPtr,
-            lbDisplay.GraphicsWindowHeight, 0);
+        blokey_blit_colorkey_scaled(p_inp, scanln, w, h, scr_x, scr_y, s, 0);
     }
-
-    LbScreenSetGraphicsWindow(0, 0, lbDisplay.GraphicsScreenWidth,
-        lbDisplay.GraphicsScreenHeight);
 }
 
 /** Blit color keyed breathing cyborg parts from part buffer to screen.
@@ -788,33 +856,30 @@ void blokey_part_buf_breath_data_to_screen(void)
 {
     static ubyte ordered_parts[] = { ModDPt_BREATH, ModDPt_LEGS };
     short scr_base_x, scr_base_y;
+    int s;
     ubyte ordno;
 
-    scr_base_x = cryo_blokey_box.X + 63;
-    scr_base_y = cryo_blokey_box.Y + 1;
+    s = menu_ui_scale();
+    scr_base_x = cryo_blokey_box.X + 63 * s;
+    scr_base_y = cryo_blokey_box.Y + 1 * s;
 
     for (ordno = 0; ordno < sizeof(ordered_parts)/sizeof(ordered_parts[0]); ordno++)
     {
         TbPixel *p_inp;
         short scr_x, scr_y;
-        short scanln, h;
+        short w, scanln, h;
 
         ubyte part = ordered_parts[ordno];
-        scr_x = scr_base_x + equip_blokey_rect[part].X;
-        scr_y = scr_base_y + equip_blokey_rect[part].Y;
-        scanln = raw_file_scanline(equip_blokey_rect[part].Width);
+        scr_x = scr_base_x + equip_blokey_rect[part].X * s;
+        scr_y = scr_base_y + equip_blokey_rect[part].Y * s;
+        w = equip_blokey_rect[part].Width;
+        scanln = raw_file_scanline(w);
         h = equip_blokey_rect[part].Height;
 
         p_inp = cryo_cyborg_part_buf_ptr(part);
 
-        LbScreenSetGraphicsWindow(scr_x, scr_y, scanln, h);
-
-        ApScreenCopyColorKey(p_inp, lbDisplay.GraphicsWindowPtr,
-            lbDisplay.GraphicsWindowHeight, 0);
+        blokey_blit_colorkey_scaled(p_inp, scanln, w, h, scr_x, scr_y, s, 0);
     }
-
-    LbScreenSetGraphicsWindow(0, 0, lbDisplay.GraphicsScreenWidth,
-        lbDisplay.GraphicsScreenHeight);
 }
 
 void cryo_cyborg_part_buf_blokey_static_reload(void)
@@ -1006,8 +1071,8 @@ void draw_blokey_body_mods(void)
                 mod_draw_states[part] |= ModDSt_Unkn04;
                 if (old_flic_mods[part] != flic_mods[part])
                     mod_draw_states[part] |= (ModDSt_Unkn08 | ModDSt_Unkn04);
-                copy_box_purple_list(cryo_blokey_box.X - 3, cryo_blokey_box.Y - 3,
-                  cryo_blokey_box.Width + 6, cryo_blokey_box.Height + 6);
+                copy_box_purple_list(cryo_blokey_box.X - menu_ui_mul(3), cryo_blokey_box.Y - menu_ui_mul(3),
+                  cryo_blokey_box.Width + menu_ui_mul(6), cryo_blokey_box.Height + menu_ui_mul(6));
             }
             break;
         }
@@ -1027,8 +1092,8 @@ void draw_blokey_body_mods(void)
                 mod_draw_states[part] &= ~(ModDSt_ModAnimOut | ModDSt_Unkn04);
                 if (flic_mods[part] != 0)
                     mod_draw_states[part] |= ModDSt_Unkn08;
-                copy_box_purple_list(cryo_blokey_box.X - 3, cryo_blokey_box.Y - 3,
-                  cryo_blokey_box.Width + 6, cryo_blokey_box.Height + 6);
+                copy_box_purple_list(cryo_blokey_box.X - menu_ui_mul(3), cryo_blokey_box.Y - menu_ui_mul(3),
+                  cryo_blokey_box.Width + menu_ui_mul(6), cryo_blokey_box.Height + menu_ui_mul(6));
             }
         }
     }
