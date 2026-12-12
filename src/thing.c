@@ -2259,26 +2259,118 @@ void refresh_old_thing_format(struct Thing *p_thing, struct ThingOldV9 *p_oldthi
 
 struct SimpleThing *create_item(int x, int y, int z, ushort frame, ubyte subtype)
 {
+#if 0
     struct SimpleThing *ret;
     asm volatile (
       "push %5\n"
       "call ASM_create_item\n"
         : "=r" (ret) : "a" (x), "d" (y), "b" (z), "c" (frame), "g" ((u32)subtype));
     return ret;
+#endif
+    struct SimpleThing *p_sthing;
+    ThingIdx thing;
+    ushort ani;
+
+    (void)frame;
+
+    if ((x < 0) || (x >= MAP_COORD_WIDTH) || (z < 0) || (z >= MAP_COORD_HEIGHT))
+        return NULL;
+
+    thing = get_new_sthing();
+    if ((thing >= 0) || (thing < -STHINGS_LIMIT))
+        return NULL;
+
+    p_sthing = &sthings[thing];
+    p_sthing->StartTimer1 = 5;
+    p_sthing->Timer1 = 5;
+    p_sthing->X = MAPCOORD_TO_PRCCOORD(x, 0);
+    p_sthing->Y = MAPCOORD_TO_PRCCOORD(y, 0);
+    p_sthing->Z = MAPCOORD_TO_PRCCOORD(z, 0);
+    p_sthing->Type = SmTT_DROPPED_ITEM;
+    p_sthing->U.UWeapon.OnFace = 0;
+    p_sthing->U.UWeapon.Ammo = 0;
+    p_sthing->Radius = 30;
+    p_sthing->U.UWeapon.WeaponType = subtype;
+
+    switch (subtype)
+    {
+    case 0:
+        ani = 1059;
+        break;
+    case 2:
+    case 3:
+    case 4:
+    case 8:
+    case 15:
+    case 17:
+    case 20:
+        ani = 1056;
+        break;
+    case 6:
+    case 11:
+    case 13:
+        ani = 1088;
+        break;
+    case 10:
+    case 12:
+        ani = 1089;
+        break;
+    default:
+        ani = 1004;
+        break;
+    }
+
+    p_sthing->Frame = nstart_ani[ani];
+    p_sthing->StartFrame = ani - 1;
+    ingame.fld_unkCB7++;
+    add_node_sthing(thing);
+    p_sthing->Flag = TngF_Unkn0004;
+    p_sthing->SubType = subtype;
+
+    return p_sthing;
 }
 
 struct SimpleThing *create_scale_effect(int x, int y, int z, ushort frame, short timer)
 {
+#if 0
     struct SimpleThing *ret;
     asm volatile (
       "push %5\n"
       "call ASM_create_scale_effect\n"
         : "=r" (ret) : "a" (x), "d" (y), "b" (z), "c" (frame), "g" ((s32)timer));
     return ret;
+#endif
+    struct SimpleThing *p_sthing;
+    ThingIdx thing;
+
+    if ((x < 0) || (x >= MAP_COORD_WIDTH) || (z < 0) || (z >= MAP_COORD_HEIGHT))
+        return NULL;
+    if (sthings_used > STHINGS_LIMIT - 5)
+        return NULL;
+
+    thing = get_new_sthing();
+    if ((thing >= 0) || (thing < -STHINGS_LIMIT))
+        return NULL;
+
+    p_sthing = &sthings[thing];
+    p_sthing->X = MAPCOORD_TO_PRCCOORD(x, 0);
+    p_sthing->Y = MAPCOORD_TO_PRCCOORD(y, 0);
+    p_sthing->Z = MAPCOORD_TO_PRCCOORD(z, 0);
+    p_sthing->Frame = nstart_ani[frame];
+    p_sthing->StartFrame = frame - 1;
+    add_node_sthing(thing);
+    p_sthing->Type = SmTT_SCALE_EFFECT;
+    p_sthing->SubType = 0;
+    p_sthing->Radius = 64;
+    p_sthing->Flag = TngF_Unkn0004;
+    p_sthing->Timer1 = timer;
+
+    return p_sthing;
 }
 
 struct SimpleThing *create_sound_effect(int x, int y, int z, ushort sample, int vol, int loop)
 {
+#if 0
     struct SimpleThing *ret;
     // Pushed through a register holding them: a "g" operand may be placed
     // relative to the stack pointer, which each push moves.
@@ -2295,17 +2387,72 @@ struct SimpleThing *create_sound_effect(int x, int y, int z, ushort sample, int 
         : "a" (x), "d" (y), "b" (z), "c" (sample), "S" (stkargs)
         : "cc", "memory");
     return ret;
+#endif
+    struct SimpleThing *p_sthing;
+    ThingIdx thing;
+
+    (void)vol;
+
+    if ((x < 0) || (x >= MAP_COORD_WIDTH) || (z < 0) || (z >= MAP_COORD_HEIGHT))
+        return NULL;
+    if (sthings_used > STHINGS_LIMIT - 5)
+        return NULL;
+
+    thing = get_new_sthing();
+    if ((thing >= 0) || (thing < -STHINGS_LIMIT))
+        return NULL;
+
+    p_sthing = &sthings[thing];
+    p_sthing->Type = SmTT_SFX;
+    p_sthing->Timer1 = 100;
+    p_sthing->Flag = TngF_Unkn0004;
+    p_sthing->State = 0;
+    p_sthing->X = MAPCOORD_TO_PRCCOORD(x, 0);
+    p_sthing->Y = MAPCOORD_TO_PRCCOORD(y, 0);
+    p_sthing->Z = MAPCOORD_TO_PRCCOORD(z, 0);
+    p_sthing->SubType = (ubyte)sample;
+    play_dist_ssample(p_sthing, sample, FULL_VOL, EQUL_PAN, NORM_PTCH, (short)loop, 1);
+
+    return p_sthing;
 }
 
 struct SimpleThing *create_stasis_pod(MapCoord x, MapCoord y, MapCoord z,
   ushort timer, struct Thing *p_owner)
 {
+#if 0
     struct SimpleThing *ret;
     asm volatile (
       "push %5\n"
       "call ASM_create_stasis_pod\n"
         : "=r" (ret) : "a" (x), "d" (y), "b" (z), "c" (timer), "g" (p_owner));
     return ret;
+#endif
+    struct SimpleThing *p_sthing;
+    ThingIdx thing;
+
+    if (sthings_used > STHINGS_LIMIT - 5)
+        return NULL;
+    if ((x < 0) || (z < 0))
+        return NULL;
+
+    thing = get_new_sthing();
+    if ((thing >= 0) || (thing < -STHINGS_LIMIT))
+        return NULL;
+
+    p_sthing = &sthings[thing];
+    p_sthing->Radius = 0;
+    p_sthing->StartFrame = 0;
+    p_sthing->Type = SmTT_STASIS_POD;
+    p_sthing->State = 0;
+    p_sthing->X = MAPCOORD_TO_PRCCOORD(x, 0);
+    p_sthing->Y = MAPCOORD_TO_PRCCOORD(y, 0);
+    p_sthing->Z = MAPCOORD_TO_PRCCOORD(z, 0);
+    p_sthing->Timer1 = timer;
+    if (p_owner != NULL)
+        p_sthing->Owner2 = p_owner->ThingOffset;
+    add_node_sthing(thing);
+
+    return p_sthing;
 }
 
 struct SimpleThing *create_time_pod(MapCoord x, MapCoord y, MapCoord z,
@@ -2349,7 +2496,7 @@ struct SimpleThing *create_time_pod(MapCoord x, MapCoord y, MapCoord z,
 struct SimpleThing *create_electric_strand(MapCoord x, MapCoord y, MapCoord z,
   MapCoord x2, MapCoord y2, MapCoord z2, int sound)
 {
-#if 1
+#if 0
     struct SimpleThing *ret;
     // Pushed through a register holding them: a "g" operand may be placed
     // relative to the stack pointer, which each push moves.
@@ -2369,6 +2516,32 @@ struct SimpleThing *create_electric_strand(MapCoord x, MapCoord y, MapCoord z,
         : "cc", "memory");
     return ret;
 #endif
+    struct SimpleThing *p_sthing;
+    ThingIdx thing;
+
+    if ((x < 0) || (z < 0))
+        return NULL;
+
+    thing = get_new_sthing();
+    if ((thing >= 0) || (thing < -STHINGS_LIMIT))
+        return NULL;
+
+    p_sthing = &sthings[thing];
+    p_sthing->X = MAPCOORD_TO_PRCCOORD(x, 0);
+    p_sthing->Y = MAPCOORD_TO_PRCCOORD(y, 0);
+    p_sthing->Z = MAPCOORD_TO_PRCCOORD(z, 0);
+    p_sthing->U.UEffect.VX = x2;
+    p_sthing->U.UEffect.VY = y2;
+    p_sthing->U.UEffect.VZ = z2;
+    add_node_sthing(p_sthing->ThingOffset);
+    p_sthing->Type = SmTT_ELECTRIC_STRAND;
+    p_sthing->SubType = 0;
+    p_sthing->Radius = 50;
+    p_sthing->Timer1 = 5;
+    if ((sound & 0xFF) != 0)
+        play_dist_ssample(p_sthing, 40, FULL_VOL, EQUL_PAN, NORM_PTCH, LOOP_NO, 1);
+
+    return p_sthing;
 }
 
 void mine_detonate(struct Thing *p_thing)

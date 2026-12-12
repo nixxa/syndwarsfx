@@ -155,19 +155,6 @@ const char * get_packet_action_result_text(short result)
 void packet_action_immediate_local_change(ubyte cmouser, ushort action)
 {
     players[local_player_no].PrevState[cmouser] = action;
-
-    switch (action & 0x7FFF)
-    {
-    case PAct_SELECT_PREV_WEAPON:
-    case PAct_SELECT_SPECIFIC_WEAPON:
-    case PAct_SELECT_NEXT_WEAPON:
-    case PAct_SELECT_GRP_SPEC_WEAPON:
-    case PAct_33:
-        ingame.UserZoom = 120;
-        break;
-    default:
-        break;
-    }
 }
 
 ubyte packet_action_params_count(ushort action)

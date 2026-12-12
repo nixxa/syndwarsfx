@@ -179,8 +179,7 @@
  */
 #define CAMERA_TILT_MIN -192
 #define CAMERA_TILT_MAX -152
-#define CAMERA_ZOOM_MIN 120
-#define CAMERA_ZOOM_MAX 256
+#define CAMERA_ZOOM_INPUT_MULTIPLIER 8
 #define CAMERA_ROTATION_INPUT_MULTIPLIER 256
 #define CAMERA_TILT_INPUT_MULTIPLIER 4
 
@@ -798,16 +797,16 @@ void process_overall_scale(int zoom)
 
 void process_view_inputs(int thing)
 {
-    struct Thing *p_person;
     int zoom;
 
-    p_person = &things[thing];
-    zoom = get_weapon_zoom_min(p_person->U.UPerson.CurrentWeapon);
+    (void)thing;
     // User zoom is not scaled to resolution
-    if (zoom >= ingame.UserZoom)
-        ingame.UserZoom = zoom;
-    else
-        zoom = ingame.UserZoom;
+    zoom = ingame.UserZoom;
+    if (zoom < user_zoom_min)
+        zoom = user_zoom_min;
+    else if (zoom > user_zoom_max)
+        zoom = user_zoom_max;
+    ingame.UserZoom = zoom;
 
     process_overall_scale(zoom);
 }
@@ -1608,7 +1607,7 @@ void init_level(void)
     ingame.TrackX = engn_xc;
     ingame.TrackZ = engn_zc;
     ingame.fld_unkCA6 = 0;
-    ingame.UserZoom = 120;
+    ingame.UserZoom = (user_zoom_min + user_zoom_max) / 2;
     word_1AABD0 = next_floor_texture;
     init_crater_textures();
     bang_init();
@@ -4383,15 +4382,13 @@ void do_rotate_map(void)
     // Update zoom level
     if (zoom_input != 0)
     {
-        short new_zoom = ingame.UserZoom + (zoom_input * 8);
+        short new_zoom = ingame.UserZoom + (zoom_input * CAMERA_ZOOM_INPUT_MULTIPLIER);
 
-        if (new_zoom < CAMERA_ZOOM_MIN) {
-            if (pktrec_mode != PktR_PLAYBACK) {
-                new_zoom = CAMERA_ZOOM_MIN;
-            }
+        if (new_zoom < user_zoom_min) {
+            new_zoom = user_zoom_min;
         }
-        else if (new_zoom > CAMERA_ZOOM_MAX) {
-            new_zoom = CAMERA_ZOOM_MAX;
+        else if (new_zoom > user_zoom_max) {
+            new_zoom = user_zoom_max;
         }
 
         ingame.UserZoom = new_zoom;
