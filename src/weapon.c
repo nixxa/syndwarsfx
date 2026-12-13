@@ -32,6 +32,7 @@
 #include "engincam.h"
 #include "engincolour.h"
 #include "enginsngtxtr.h"
+#include "enginsngobjs.h"
 #include "engintrns.h"
 #include "enginzoom.h"
 
@@ -48,6 +49,8 @@
 #include "matrix.h"
 #include "network.h"
 #include "thing.h"
+#include "pathtrig.h"
+#include "people.h"
 #include "pepgroup.h"
 #include "player.h"
 #include "plyr_net.h"
@@ -5396,11 +5399,56 @@ void process_weapon(struct Thing *p_person)
     }
 }
 
+static int do_fvect_colide(int x1, int z1, int x2, int z2, const struct MyMapElement *p_mapel)
+{
+    ushort col;
+    int hit;
+
+    col = p_mapel->ColHead;
+    hit = 0;
+    while (col != 0 && hit == 0)
+    {
+        struct ColVectList *p_cvl;
+
+        p_cvl = &game_col_vects_list[col];
+        if ((p_cvl->NextColList & 0x8000) == 0 && p_cvl->Object >= 0)
+        {
+            struct ColVect *p_cv;
+            int face;
+            int glass_or_open;
+
+            p_cv = &game_col_vects[p_cvl->Vect];
+            face = p_cv->Face;
+            glass_or_open = 0;
+            if (face < 0)
+            {
+                struct SingleObjectFace4 *p_face4;
+
+                p_face4 = &game_object_faces4[-face];
+                glass_or_open = p_face4->GFlags & 0x04;
+                if ((p_face4->GFlags & 0x10) != 0 && p_face4->WalkHeader != 0)
+                {
+                    struct SimpleThing *p_stng;
+
+                    p_stng = &sthings[p_face4->WalkHeader];
+                    glass_or_open = ((p_stng->Flag & TngF_Destroyed) != 0) ? 1 : 0;
+                }
+            }
+            if (two4_line_intersection(p_cv->X1, p_cv->Z1, p_cv->X2, p_cv->Z2, x1, z1, x2, z2))
+            {
+                hit = (glass_or_open == 0) ? (int)col : -(int)col;
+            }
+        }
+        col = p_cvl->NextColList & 0x7FFF;
+    }
+    return hit;
+}
+
 s32 laser_hit_at(s32 cor1_x, s32 cor1_y, s32 cor1_z,
   s32 *p_cor2_x, s32 *p_cor2_y, s32 *p_cor2_z,
   struct Thing *p_shot)
 {
-#if 1
+#if 0
     s32 ret;
     // Pushed through a register holding them: a "g" operand may be placed
     // relative to the stack pointer, which each push moves.
@@ -5420,6 +5468,95 @@ s32 laser_hit_at(s32 cor1_x, s32 cor1_y, s32 cor1_z,
         : "cc", "memory");
     return ret;
 #endif
+    s32 orig_x, orig_y, orig_z;
+    short dx, dy, dz;
+    short step_x, step_y, step_z;
+    int dist_sq, steps, remaining;
+    int last_neg_hit;
+
+    last_neg_hit = 0;
+    orig_x = *p_cor2_x;
+    orig_y = *p_cor2_y;
+    orig_z = *p_cor2_z;
+
+    dx = (short)(orig_x - cor1_x);
+    dy = (short)(orig_y - cor1_y);
+    dz = (short)(orig_z - cor1_z);
+
+    dist_sq = (int)dx * (int)dx + (int)dz * (int)dz + (((int)dy * (int)dy) << 7);
+    steps = (int)LbSqrL((ulong)dist_sq) / 128;
+    if (steps == 0)
+        steps = 1;
+
+    step_x = (short)(dx / steps);
+    step_y = (short)(dy / steps);
+    step_z = (short)(dz / steps);
+
+    *p_cor2_x = cor1_x;
+    *p_cor2_y = cor1_y;
+    *p_cor2_z = cor1_z;
+
+    for (remaining = steps + 1; remaining > 0; remaining--)
+    {
+        struct Thing *p_owner;
+        struct Thing *p_hit;
+        int tx, tz;
+        struct MyMapElement *p_mapel;
+        int tile_alt;
+
+        p_owner = &things[p_shot->Owner];
+        p_hit = check_for_radius_hit_person(
+          *p_cor2_x << 8, *p_cor2_y << 8, *p_cor2_z << 8,
+          p_shot->Radius, p_owner, 1, 0);
+        if (p_hit != NULL)
+        {
+            if (p_hit->Type == SmTT_STATIC)
+                return (s32)((u32)(-(int)p_hit->ThingOffset) | 0x40000000u);
+            return (s32)(ushort)p_hit->ThingOffset;
+        }
+
+        tx = *p_cor2_x >> 8;
+        tz = *p_cor2_z >> 8;
+        if (tx < 0 || tx >= MAP_TILE_WIDTH || tz < 0 || tz >= MAP_TILE_HEIGHT)
+            return 0;
+
+        p_mapel = &game_my_big_map[(tz << 7) + tx];
+        tile_alt = p_mapel->Alt;
+        if (*p_cor2_y > tile_alt && *p_cor2_y < tile_alt + 30 && p_mapel->ColHead != 0)
+        {
+            int fhit;
+
+            fhit = do_fvect_colide(cor1_x, cor1_z, orig_x, orig_z, p_mapel);
+            if (fhit > 0)
+                return -fhit;
+            last_neg_hit = fhit;
+        }
+
+        if ((alt_at_point((short)*p_cor2_x, (short)*p_cor2_z) >> 8) > *p_cor2_y)
+            return 0x20000000;
+
+        if (!(*p_cor2_y > tile_alt && *p_cor2_y < tile_alt + 30 && last_neg_hit == 0))
+        {
+            if (check_col_collision(*p_cor2_x, *p_cor2_y, *p_cor2_z) != 0)
+            {
+                if (last_neg_hit == 0)
+                    return 0x20000000;
+                return last_neg_hit;
+            }
+        }
+
+        *p_cor2_x += step_x;
+        *p_cor2_y += step_y;
+        *p_cor2_z += step_z;
+        if ((*p_cor2_x >> 8) < 0 || (*p_cor2_x >> 8) >= MAP_TILE_WIDTH ||
+            (*p_cor2_z >> 8) < 0 || (*p_cor2_z >> 8) >= MAP_TILE_HEIGHT)
+            return 0;
+    }
+
+    *p_cor2_x = orig_x;
+    *p_cor2_y = orig_y;
+    *p_cor2_z = orig_z;
+    return 0;
 }
 
 /******************************************************************************/
