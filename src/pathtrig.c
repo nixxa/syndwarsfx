@@ -422,6 +422,7 @@ int edge_find(int x1, int y1, int x2, int y2, int *ntri1, int *ncor1)
 
 TbBool two4_line_intersection(int x1, int y1, int x2, int y2, int x3, int y3, int x4, int y4)
 {
+#if 0
     TbBool ret;
     // Pushed through a register holding them: a "g" operand may be placed
     // relative to the stack pointer, which each push moves.
@@ -442,6 +443,69 @@ TbBool two4_line_intersection(int x1, int y1, int x2, int y2, int x3, int y3, in
         : "a" (x1), "d" (y1), "b" (x2), "c" (y2), "S" (stkargs)
         : "cc", "memory");
     return ret;
+#endif
+    int ax, bx, ay, by, cx, cy;
+    int d, e, f;
+    short x1lo, x1hi, y1lo, y1hi;
+
+    ax = x2 - x1;
+    bx = x3 - x4;
+    x1lo = (ax < 0) ? (short)x2 : (short)x1;
+    x1hi = (ax < 0) ? (short)x1 : (short)x2;
+    if (bx > 0)
+    {
+        if (x1hi < (short)x4 || (short)x3 < x1lo)
+            return 0;
+    }
+    else
+    {
+        if (x1hi < (short)x3 || (short)x4 < x1lo)
+            return 0;
+    }
+
+    ay = y2 - y1;
+    by = y3 - y4;
+    y1lo = (ay < 0) ? (short)y2 : (short)y1;
+    y1hi = (ay < 0) ? (short)y1 : (short)y2;
+    if (by > 0)
+    {
+        if (y1hi < (short)y4 || y1lo > (short)y3)
+            return 0;
+    }
+    else
+    {
+        if (y1hi < (short)y3 || y1lo > (short)y4)
+            return 0;
+    }
+
+    cx = x1 - x3;
+    cy = y1 - y3;
+    d = by * cx - bx * cy;
+    f = ay * bx - ax * by;
+    if (f > 0)
+    {
+        if (d < 0 || d > f)
+            return 0;
+    }
+    else
+    {
+        if (d > 0 || d < f)
+            return 0;
+    }
+
+    e = ax * cy - ay * cx;
+    if (f > 0)
+    {
+        if (e < 0 || e > f)
+            return 0;
+    }
+    else
+    {
+        if (e > 0 || e < f)
+            return 0;
+    }
+
+    return (f == 0) ? 1 : 2;
 }
 
 /**

@@ -19,6 +19,7 @@
 #include "building.h"
 
 #include <assert.h>
+#include <stdlib.h>
 #include "bfmath.h"
 #include "bfmemory.h"
 #include "bfutility.h"
@@ -34,6 +35,8 @@
 #include "game_speed.h"
 #include "game.h"
 #include "matrix.h"
+#include "people.h"
+#include "pepgroup.h"
 #include "sound.h"
 #include "thing.h"
 #include "tngcolisn.h"
@@ -587,6 +590,7 @@ void rotate_object(struct Thing *p_object)
 
 int mounted_los(int x1, int y1, int z1, int x2, int y2, int z2)
 {
+#if 0
     int ret;
     // Pushed through a register holding them: a "g" operand may be placed
     // relative to the stack pointer, which each push moves.
@@ -603,24 +607,188 @@ int mounted_los(int x1, int y1, int z1, int x2, int y2, int z2)
         : "a" (x1), "d" (y1), "b" (z1), "c" (x2), "S" (stkargs)
         : "cc", "memory");
     return ret;
+#endif
+    int dx, dy, dz;
+    int adx, ady, adz;
+    int dist, steps;
+    int sx, sy, sz;
+    int cx, cy, cz;
+    int i;
+
+    dx = x2 - x1;
+    dy = y2 - y1;
+    dz = z2 - z1;
+    adx = abs(dx);
+    ady = abs(dy);
+    adz = abs(dz);
+
+    if (adx > ady && adx > adz)
+    {
+        int sum = ady + adz;
+        dist = adx - (adx >> 4) + (sum >> 1) - (sum >> 3);
+    }
+    else if (ady > adz)
+    {
+        int sum = adx + adz;
+        dist = ady - (ady >> 4) + (sum >> 1) - (sum >> 3);
+    }
+    else
+    {
+        int sum = adx + ady;
+        dist = adz - (adz >> 4) + (sum >> 1) - (sum >> 3);
+    }
+
+    if (dist > 0xC00)
+        return 0;
+
+    steps = dist >> 7;
+    if (steps == 0)
+        return 0;
+
+    sx = dx / steps;
+    sy = dy / steps;
+    sz = dz / steps;
+    cx = x1;
+    cy = y1;
+    cz = z1;
+
+    for (i = 0; i < steps; i++)
+    {
+        if (check_col_collision(cx, cy, cz) != 0)
+            return 0;
+        cx += sx;
+        cy += sy;
+        cz += sz;
+    }
+
+    return 1;
+}
+
+static TbBool mgun_kill_flags(const struct Thing *p_gun, const struct Thing *p_target)
+{
+    ubyte g1, g2;
+
+    if (p_target->Type == TT_PERSON && (p_target->Flag2 & 0x00400000u) != 0)
+        return false;
+
+    g1 = (p_gun->Type == TT_BUILDING) ? p_gun->U.UObject.Group : p_gun->U.UPerson.EffectiveGroup;
+    g2 = (p_target->Type == TT_BUILDING) ? p_target->U.UObject.Group : p_target->U.UPerson.EffectiveGroup;
+
+    return (war_flags[g1].KillOnSight & (1u << g2)) != 0;
 }
 
 ThingIdx aquire_target(struct Thing *p_gun)
 {
+#if 0
     ThingIdx ret;
     asm volatile (
       "call ASM_aquire_target\n"
         : "=r" (ret) : "a" (p_gun));
     return ret;
+#endif
+    ThingIdx best_tng;
+    int best_dist;
+    short base_tx, base_tz;
+    short dz, dx;
+
+    best_tng = 0;
+    best_dist = 0x7fffffff;
+    base_tx = (short)(p_gun->X >> 16);
+    base_tz = (short)(p_gun->Z >> 16);
+
+    for (dz = -8; dz < 8; dz++)
+    {
+        for (dx = -8; dx < 8; dx++)
+        {
+            int tx = base_tx + dx;
+            int tz = base_tz + dz;
+            ThingIdx tng;
+
+            if (tx <= 0 || tx >= MAP_TILE_WIDTH || tz <= 0 || tz >= MAP_TILE_HEIGHT)
+                continue;
+
+            tng = game_my_big_map[(tz << 7) + tx].Child;
+            while (tng != 0)
+            {
+                struct Thing *p_tng;
+
+                if (tng <= 0)
+                {
+                    tng = sthings[tng].Next;
+                    continue;
+                }
+                p_tng = &things[tng];
+                if (mgun_kill_flags(p_gun, p_tng) && p_tng->Type == TT_PERSON
+                  && (p_tng->Flag & TngF_Destroyed) == 0)
+                {
+                    int adx = abs((p_gun->X - p_tng->X) >> 8);
+                    int adz = abs((p_gun->Z - p_tng->Z) >> 8);
+                    int dist = (adx <= adz) ? ((adx >> 1) + adz) : ((adz >> 1) + adx);
+
+                    if (dist < best_dist)
+                    {
+                        best_dist = dist;
+                        best_tng = tng;
+                    }
+                }
+                tng = p_tng->Next;
+            }
+        }
+    }
+
+    p_gun->PTarget = &things[best_tng];
+    return best_tng;
 }
 
 ubyte track_target(struct Thing *p_mgun)
 {
+#if 0
     ubyte ret;
     asm volatile (
       "call ASM_track_target\n"
         : "=r" (ret) : "a" (p_mgun));
     return ret;
+#endif
+    ubyte aimed;
+    struct Thing *p_target;
+    int dx, dz;
+    short dyaw;
+
+    aimed = 0;
+    if (p_mgun->U.UMGun.WeaponTurn != 0)
+        p_mgun->U.UMGun.WeaponTurn--;
+
+    p_target = p_mgun->PTarget;
+    dx = (p_target->X >> 8) - (p_mgun->X >> 8);
+    dz = (p_target->Z >> 8) - (p_mgun->Z >> 8);
+    dyaw = (short)(p_mgun->U.UMGun.AngleY - arctan(dx, dz));
+    if (dyaw < -1024)
+        dyaw += 2048;
+    else if (dyaw > 1024)
+        dyaw -= 2048;
+
+    if (dyaw < 0)
+        p_mgun->U.UMGun.AngleDY = (dyaw > -20) ? 0 : 256;
+    else if (dyaw > 0)
+        p_mgun->U.UMGun.AngleDY = (dyaw < 20) ? 0 : -256;
+
+    if (dyaw > -200 && dyaw < 200)
+    {
+        int dist_xz_sq = dx * dx + dz * dz;
+        int dy = (p_target->Y >> 4) - (p_mgun->Y >> 5);
+        short dpitch = (short)(p_mgun->U.UMGun.AngleX - (arctan(dy * dy, dist_xz_sq) - 1024));
+
+        if (dpitch < -1024)
+            dpitch += 2048;
+        else if (dpitch > 1024)
+            dpitch -= 2048;
+
+        p_mgun->U.UMGun.AngleX = (short)((p_mgun->U.UMGun.AngleX - (dpitch >> 1) + 2048) & 0x7FF);
+        if (abs((int)dpitch) < 200)
+            aimed = 1;
+    }
+
+    return aimed;
 }
 
 ubyte mgun_shoot_at_target(struct Thing *p_mgun)

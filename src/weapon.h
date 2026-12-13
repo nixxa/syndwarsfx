@@ -363,6 +363,11 @@ void init_mgun_laser(struct Thing *p_owner, ushort start_age);
 
 void process_clone_disguise(struct Thing *p_person);
 
+struct SimpleThing;
+struct SimpleThing *init_spark(int x, int y, int z);
+struct MyMapElement;
+int do_fvect_colide(int x1, int z1, int x2, int z2, const struct MyMapElement *p_mapel);
+
 /******************************************************************************/
 #ifdef __cplusplus
 }

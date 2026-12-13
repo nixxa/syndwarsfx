@@ -320,4 +320,98 @@ ushort dynamic_insert_vect(s32 x1, s32 y1, s32 z1, s32 x2,
     return vect_idx;
 }
 
+static void del_col_vect_from_mapwho(short x, short z, ushort vect)
+{
+    short tile_x, tile_z;
+    struct MyMapElement *p_mapel;
+    ushort prev_idx, curr_idx;
+
+    tile_x = x >> 8;
+    tile_z = z >> 8;
+    if ((tile_x < 0) || (tile_x >= MAP_TILE_WIDTH))
+        return;
+    if ((tile_z < 0) || (tile_z >= MAP_TILE_HEIGHT))
+        return;
+
+    p_mapel = &game_my_big_map[MAP_TILE_WIDTH * tile_z + tile_x];
+    prev_idx = 0;
+    curr_idx = p_mapel->ColHead;
+    while (curr_idx != 0)
+    {
+        struct ColVectList *p_cvlist;
+        ushort next_idx;
+
+        p_cvlist = &game_col_vects_list[curr_idx];
+        next_idx = p_cvlist->NextColList;
+        if (p_cvlist->Vect == vect)
+        {
+            if (prev_idx != 0)
+                game_col_vects_list[prev_idx].NextColList = next_idx;
+            else
+                p_mapel->ColHead = next_idx & 0x7FFF;
+            p_cvlist->NextColList = link__MapColListEmptyHead;
+            link__MapColListEmptyHead = curr_idx;
+        }
+        else
+        {
+            prev_idx = curr_idx;
+        }
+        curr_idx = next_idx & 0x7FFF;
+    }
+}
+
+void delete_vect(s32 x1, s32 y1, s32 z1, s32 x2,
+  s32 y2, s32 z2, short vect, ubyte vtype)
+{
+    int dx, dz, dist;
+    s32 step_x, step_z, swp_x, swp_z;
+    int step;
+
+    (void)y1;
+    (void)y2;
+    (void)vtype;
+
+    if (vect == 0)
+        return;
+    if ((x1 < 0) || (x1 > MAP_COORD_WIDTH))
+        return;
+    if ((x2 < 0) || (x2 > MAP_COORD_WIDTH))
+        return;
+    if ((z1 < 0) || (z1 > MAP_COORD_HEIGHT))
+        return;
+    if ((z2 < 0) || (z2 > MAP_COORD_HEIGHT))
+        return;
+
+    dx = x2 - x1;
+    dz = z2 - z1;
+    dist = LbSqrL(dx * dx + dz * dz) >> 8;
+    if (dist == 0)
+        dist = 1;
+
+    step_x = (dx << 10) / dist;
+    step_z = (dz << 10) / dist;
+    swp_x = x1 << 10;
+    swp_z = z1 << 10;
+
+    for (step = dist; step >= 0; step--)
+    {
+        short cx = swp_x >> 10;
+        short cz = swp_z >> 10;
+        short tx, tz;
+
+        for (tx = cx - 256; tx < cx + 512; tx += 256)
+        {
+            for (tz = cz - 256; tz < cz + 512; tz += 256)
+            {
+                del_col_vect_from_mapwho(tx, tz, (ushort)vect);
+            }
+        }
+        swp_x += step_x;
+        swp_z += step_z;
+    }
+
+    game_col_vects[(ushort)vect].Face = link__MapColVectEmptyHead;
+    link__MapColVectEmptyHead = vect;
+}
+
 /******************************************************************************/

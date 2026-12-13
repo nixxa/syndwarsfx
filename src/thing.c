@@ -42,6 +42,7 @@
 #include "game_speed.h"
 #include "matrix.h"
 #include "packet.h"
+#include "people.h"
 #include "pepgroup.h"
 #include "player.h"
 #include "sound.h"
@@ -49,6 +50,7 @@
 #include "thing_fire.h"
 #include "thing_search.h"
 #include "vehicle.h"
+#include "weapon.h"
 #include "game.h"
 #include "swlog.h"
 /******************************************************************************/
@@ -324,11 +326,29 @@ struct Thing *effective_owner_of_thing(struct Thing *p_thing)
 
 ubyte on_mapwho(struct Thing *p_thing)
 {
+#if 0
     ubyte ret;
     asm volatile (
       "call ASM_on_mapwho\n"
         : "=r" (ret) : "a" (p_thing));
     return ret;
+#endif
+    int tx, tz;
+    ThingIdx tng;
+
+    tx = p_thing->X >> 16;
+    tz = p_thing->Z >> 16;
+    tng = game_my_big_map[(tz << 7) + tx].Child;
+    while (tng != 0)
+    {
+        if ((int)tng == (int)(ushort)p_thing->ThingOffset)
+            return 1;
+        if (tng > 0)
+            tng = things[tng].Next;
+        else
+            tng = sthings[tng].Next;
+    }
+    return 0;
 }
 
 void move_mapwho(struct Thing *p_thing, int x, int y, int z)
@@ -390,10 +410,49 @@ void apply_full_light(short lx, short lz, ushort b, ushort intens, ushort lid)
 
 int process_things_mines_explode(int affected_max)
 {
+#if 0
     int ret;
     asm volatile ("call ASM_process_things_mines_explode\n"
         : "=r" (ret) : "a" (affected_max));
     return ret;
+#endif
+    int min_timer;
+    ThingIdx tng;
+    int limit;
+
+    min_timer = 600 - (int)ingame.fld_unkCB7;
+    if (min_timer < 30)
+        min_timer = 30;
+
+    tng = sthings_used_head;
+    limit = sthings_used;
+    while (tng < 0 && limit-- > 0)
+    {
+        struct SimpleThing *p_stng = &sthings[tng];
+        ThingIdx next = p_stng->LinkChild;
+
+        if (p_stng->Type == SmTT_DROPPED_ITEM)
+        {
+            if (p_stng->SubType >= 27 && p_stng->SubType <= 28 && (LbRandomAnyShort() & 1) != 0)
+            {
+                tng = next;
+                continue;
+            }
+            if ((int)(ushort)p_stng->U.UWeapon.Ammo >= min_timer)
+            {
+                bang_new4(p_stng->X, p_stng->Y, p_stng->Z, 55);
+                delete_snode(p_stng);
+                remove_sthing(p_stng->ThingOffset);
+                ingame.fld_unkCB7--;
+                affected_max--;
+                if (affected_max <= 0)
+                    return 1;
+            }
+        }
+        tng = next;
+    }
+
+    return 0;
 }
 
 void process_things_unkn_sub2(int tech_lv, int got_many)
@@ -405,10 +464,39 @@ void process_things_unkn_sub2(int tech_lv, int got_many)
 
 int process_things_bang(int affected_max)
 {
+#if 0
     int ret;
     asm volatile ("call ASM_process_things_bang\n"
         : "=r" (ret) : "a" (affected_max));
     return ret;
+#endif
+    ThingIdx tng;
+    int limit;
+
+    tng = things_used_head;
+    limit = things_used;
+    while (tng > 0 && limit-- > 0)
+    {
+        struct Thing *p_tng = &things[tng];
+        ThingIdx next = p_tng->LinkChild;
+
+        if ((p_tng->Flag & TngF_Destroyed) != 0 && (LbRandomAnyShort() & 3) == 0)
+        {
+            if ((p_tng->Type == TT_PERSON && (p_tng->Flag & TngF_PlayerAgent) == 0 && p_tng->State == PerSt_DEAD)
+              || (p_tng->Type == TT_MINE && p_tng->SubType == 48))
+            {
+                bang_new4(p_tng->X, p_tng->Y, p_tng->Z, 55);
+                delete_node(p_tng);
+                remove_thing(p_tng->ThingOffset);
+                affected_max--;
+                if (affected_max <= 0)
+                    return 1;
+            }
+        }
+        tng = next;
+    }
+
+    return 0;
 }
 
 void unkn_update_lights(void)
@@ -756,7 +844,7 @@ struct SimpleThing *create_temp_light(int prc_x, int prc_y, int prc_z,
 struct SimpleThing *create_growing_e_strand(int x, int y, int z,
   struct Thing *p_thing, int health, int owner)
 {
-#if 1
+#if 0
     struct SimpleThing *ret;
     // Pushed through a register holding them: a "g" operand may be placed
     // relative to the stack pointer, which each push moves.
@@ -774,6 +862,65 @@ struct SimpleThing *create_growing_e_strand(int x, int y, int z,
         : "cc", "memory");
     return ret;
 #endif
+    ThingIdx stng_idx;
+    struct SimpleThing *p_stng;
+    int off_x, off_y, off_z;
+    int dmg;
+    int tx, ty, tz;
+
+    stng_idx = get_new_sthing();
+    if (stng_idx == 0)
+        return NULL;
+
+    p_stng = &sthings[stng_idx];
+    p_thing->Flag |= TngF_Unkn00200000;
+
+    if ((p_thing->Flag & TngF_InVehicle) != 0)
+    {
+        off_x = (int)((ushort)LbRandomAnyShort() % 320) - 160;
+        off_y = (int)((ushort)LbRandomAnyShort() % 320) - 160;
+        off_z = (int)((ushort)LbRandomAnyShort() % 320) - 160;
+        dmg = 5000;
+        things[p_thing->U.UPerson.Vehicle].U.UVehicle.WorkPlace |= VWPFlg_Unkn0080;
+    }
+    else
+    {
+        off_x = 0;
+        off_y = 0;
+        off_z = 0;
+        dmg = weapon_defs[WEP_ELEMINE].HitDamage;
+    }
+
+    tx = PRCCOORD_TO_MAPCOORD(p_thing->X) + off_x;
+    ty = PRCCOORD_TO_YCOORD(p_thing->Y) + off_y;
+    tz = PRCCOORD_TO_MAPCOORD(p_thing->Z) + off_z;
+
+    p_stng->X = MAPCOORD_TO_PRCCOORD(x, 0);
+    p_stng->Y = MAPCOORD_TO_PRCCOORD(y, 0);
+    p_stng->Z = MAPCOORD_TO_PRCCOORD(z, 0);
+    p_stng->U.UEffect.VX = (short)tx;
+    p_stng->U.UEffect.VY = (short)ty;
+    p_stng->U.UEffect.VZ = (short)tz;
+
+    add_node_sthing(p_stng->ThingOffset);
+
+    p_stng->Timer1 = (short)health;
+    p_stng->StartTimer1 = (short)health;
+    p_stng->Type = SmTT_ELECTRIC_STRAND;
+    p_stng->SubType = 6;
+    p_stng->Object = (short)arctan(tx - x, z - tz);
+    p_stng->Radius = p_thing->ThingOffset;
+    p_stng->Owner2 = (short)health;
+
+    play_dist_ssample(p_stng, 40, FULL_VOL, EQUL_PAN, NORM_PTCH, 0, 1);
+
+    thing_hit_by_bullet(p_thing, (short)dmg,
+      x - tx, y - ty, z - tz, &things[owner], DMG_ELSTRAND);
+
+    if ((p_thing->Flag & TngF_Persuaded) != 0)
+        stop_being_persuaded(p_thing);
+
+    return p_stng;
 }
 
 void create_another_strand(struct SimpleThing *p_sthing)
@@ -928,10 +1075,74 @@ void process_unkn58(struct SimpleThing *p_sthing)
 
 ubyte napalm_person(struct Thing *p_person, ushort multi)
 {
+#if 0
     ubyte ret;
     asm volatile ("call ASM_napalm_person\n"
         : "=r" (ret) : "a" (p_person), "d" (multi));
     return ret;
+#endif
+    int dmg;
+
+    if (p_person->State == PerSt_PERSON_BURNING)
+        return 0;
+    if ((p_person->Flag & TngF_Destroyed) != 0)
+        return 0;
+
+    if (p_person->Type == SmTT_STATIC)
+    {
+        struct SimpleThing *p_stng = (struct SimpleThing *)p_person;
+        p_stng->U.UScenery.Health -= (short)weapon_defs[WEP_FLAMER].HitDamage;
+        if (p_stng->U.UScenery.Health <= 0)
+            set_static_on_fire(p_stng);
+        return 0;
+    }
+
+    if (p_person->SubType == SubTT_PERS_MECH_SPIDER)
+        return 0;
+    if (person_mod_chest_level(p_person) > 3)
+        return 0;
+
+    dmg = weapon_defs[WEP_FLAMER].HitDamage;
+    if (person_mod_skin_level(p_person) == 2)
+        dmg >>= 2;
+    dmg *= (int)multi;
+    p_person->Health -= (short)dmg;
+
+    if (p_person->Health <= 0)
+    {
+        if ((p_person->Flag2 & TgF2_KnockedOut) != 0)
+        {
+            set_person_dead(p_person, 18);
+            return 1;
+        }
+        if ((p_person->Flag & TngF_Persuaded) != 0)
+            stop_being_persuaded(p_person);
+
+        p_person->State = PerSt_PERSON_BURNING;
+        p_person->U.UPerson.FrameId.Version[0] = 0;
+        play_dist_sample(p_person, 29, FULL_VOL, EQUL_PAN, NORM_PTCH, -1, 2);
+        p_person->Flag |= TngF_Unkn40000000;
+        p_person->Flag &= ~(TngF_Unkn0001 | TngF_PersKeepPost | TngF_WepRecoil | TngF_Persuaded);
+        p_person->U.UPerson.RecoilTimer = (ubyte)(((LbRandomAnyShort() & 0xff) + 50) & 0x1f);
+        p_person->U.UPerson.Timer2 = 10;
+        p_person->U.UPerson.StartTimer2 = 10;
+        p_person->Timer1 = 10;
+        p_person->StartTimer1 = 10;
+        p_person->U.UPerson.AnimMode = 17;
+        p_person->U.UPerson.OldAnimMode = 17;
+        p_person->Flag2 &= ~(TgF2_Unkn0008 | TgF2_KnockedOut);
+        p_person->Frame = nstart_ani[people_frames[p_person->SubType][17] + p_person->U.UPerson.Angle];
+        p_person->StartFrame = (ushort)(people_frames[p_person->SubType][p_person->U.UPerson.AnimMode] - 1);
+        p_person->U.UPerson.Target2 = 0;
+        return 1;
+    }
+
+    if ((p_person->Flag2 & TgF2_KnockedOut) == 0)
+    {
+        short rec = (short)lbSinTable[512 + (p_person->U.UPerson.RecoilDir << 3)];
+        init_recoil(p_person, rec, 0, rec, DMG_MINIGUN);
+    }
+    return 0;
 }
 
 void process_drift_smoke(struct SimpleThing *p_sthing, ThingIdx thing_item)
@@ -1657,10 +1868,34 @@ void add_node_sthing(ThingIdx new_thing)
 
 short get_new_sthing(void)
 {
+#if 0
     short ret;
     asm volatile ("call ASM_get_new_sthing\n"
         : "=r" (ret) : );
     return ret;
+#endif
+    ThingIdx stng, used, next_empty;
+
+    if (sthings_used > STHINGS_LIMIT - 5)
+        return 0;
+
+    stng = sthings_empty_head;
+    if ((stng >= 0) || (stng < -STHINGS_LIMIT))
+        return 0;
+
+    used = sthings_used_head;
+    if ((used < 0) && (used >= -STHINGS_LIMIT))
+        sthings[used].LinkParent = stng;
+    next_empty = sthings[stng].LinkChild;
+    sthings[stng].LinkParent = 0;
+    sthings[stng].Flag = 0;
+    sthings[stng].LinkChild = used;
+    if ((next_empty < 0) && (next_empty >= -STHINGS_LIMIT))
+        sthings[next_empty].LinkParent = 0;
+    sthings_used++;
+    sthings_used_head = stng;
+    sthings_empty_head = next_empty;
+    return stng;
 }
 
 void remove_sthing(short tngno)

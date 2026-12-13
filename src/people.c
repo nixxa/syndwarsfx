@@ -3946,12 +3946,47 @@ void assign_next_target_from_group(struct Thing *p_person, ushort group, ubyte f
 
 short is_group_all_persuaded_by_me(ushort group, struct Thing *p_me, short count)
 {
+#if 0
     // looks like a variation on group_has_no_less_members_persuaded_by_person(); reuse?
     short ret;
     asm volatile (
       "call ASM_is_group_all_persuaded_by_me\n"
         : "=r" (ret) : "a" (group), "d" (p_me), "b" (count));
     return ret;
+#endif
+    ThingIdx tng;
+    ushort persuaded;
+    short i;
+
+    assert(group < PEOPLE_GROUPS_LIMIT);
+    persuaded = 0;
+    tng = same_type_head[256 + group];
+    for (i = 0; tng > 0; i++)
+    {
+        struct Thing *p_thing;
+
+        if (i >= THINGS_LIMIT) {
+            LOGERR("Infinite loop in same group things list");
+            break;
+        }
+        p_thing = &things[tng];
+        if (((p_thing->Flag & TngF_Persuaded) != 0) &&
+            (p_thing->Owner == p_me->ThingOffset))
+        {
+            persuaded++;
+        }
+        else if ((p_thing->Flag & TngF_Destroyed) == 0)
+        {
+            if (count == -1)
+                return 0;
+        }
+        if ((count >= 0) && ((int)persuaded >= (int)count))
+            return 1;
+        tng = p_thing->LinkSameGroup;
+    }
+    if (count == -1)
+        return 1;
+    return ((int)persuaded >= (int)count) ? 1 : 0;
 }
 
 ubyte is_command_completed(struct Thing *p_person)
@@ -4003,11 +4038,74 @@ ubyte is_command_completed(struct Thing *p_person)
 int can_i_see_building(struct Thing *p_i, struct Thing *p_thing,
         int max_dist, ushort flags)
 {
+#if 0
     int ret;
     asm volatile (
       "call ASM_can_i_see_building\n"
         : "=r" (ret) : "a" (p_i), "d" (p_thing), "b" (max_dist), "c" (flags));
     return ret;
+#endif
+    int dx, dz, dist_sq;
+    int ang, dist;
+    ushort steps;
+    int step_x, step_z, cx, cz;
+    short rem;
+
+    dx = (p_thing->X - p_i->X) >> 8;
+    dz = (p_thing->Z - p_i->Z) >> 8;
+    dist_sq = dx * dx + dz * dz;
+    if (dist_sq > max_dist)
+        return 0;
+
+    ang = arctan(dx, -dz);
+    if ((flags & 1) != 0)
+    {
+        int new_ang = (short)ang >> 8;
+        if (new_ang != (int)p_i->U.UPerson.Angle)
+            change_person_angle(p_i, (ubyte)new_ang);
+    }
+    else
+    {
+        int diff = (((int)p_i->U.UPerson.Angle << 8) - ang + 0x800) & 0x7FF;
+        if (diff > 200 && diff < 1847)
+            return 0;
+    }
+
+    dist = LbSqrL(dist_sq);
+    steps = (ushort)(dist >> 7);
+    if (steps == 0)
+        steps = 1;
+
+    step_x = dx / (int)steps;
+    step_z = dz / (int)steps;
+    cx = p_i->X >> 8;
+    cz = p_i->Z >> 8;
+
+    for (rem = (short)steps; rem > 0; rem--)
+    {
+        int tx = cx >> 8;
+        int tz = cz >> 8;
+
+        if ((tx >= 0) && (tx < MAP_TILE_WIDTH) &&
+            (tz >= 0) && (tz < MAP_TILE_HEIGHT))
+        {
+            struct MyMapElement *p_mapel = &game_my_big_map[(tz << 7) + tx];
+            if (p_mapel->ColHead != 0)
+            {
+                short col = (short)do_fvect_colide(cx, cz, cx + step_x, cz + step_z, p_mapel);
+                if (col != 0)
+                {
+                    if ((int)game_col_vects_list[col].Object == (int)(ushort)p_thing->ThingOffset)
+                        return dist;
+                    return -1;
+                }
+            }
+        }
+        cx += step_x;
+        cz += step_z;
+    }
+
+    return (dist == 0) ? 1 : dist;
 }
 
 void process_random_speech(struct Thing *p_person, ubyte a2)
@@ -8096,13 +8194,140 @@ short do_move_colide(struct Thing *p_person, int dx, int dz, struct MyMapElement
     return ret;
 }
 
+static void remove_razor_wire(struct Thing *p_wire)
+{
+    delete_vect(PRCCOORD_TO_MAPCOORD(p_wire->X),
+      PRCCOORD_TO_YCOORD(p_wire->Y) + 60,
+      PRCCOORD_TO_MAPCOORD(p_wire->Z),
+      (short)p_wire->VX + 50,
+      (short)((p_wire->VY << 3) + 60),
+      (short)p_wire->VZ,
+      p_wire->Frame, 2);
+    remove_thing(p_wire->ThingOffset);
+    delete_node(p_wire);
+}
+
 short person_hit_razor_wire(struct Thing *p_person, ThingIdx thing)
 {
+#if 0
     short ret;
     asm volatile (
       "call ASM_person_hit_razor_wire\n"
         : "=r" (ret) : "a" (p_person), "d" (thing));
     return ret;
+#endif
+    struct Thing *p_wire;
+    short prev_health;
+    ubyte deleted;
+    int dy, wire_dx, wire_dz, wire_dist;
+    int p_dx, p_dz, p_dist;
+    int wire_y, person_y;
+    struct SimpleThing *p_spark;
+    ushort dmg;
+
+    p_wire = &things[thing];
+    if (p_wire->U.UObject.Group == p_person->U.UPerson.EffectiveGroup)
+        return 0;
+    if ((war_flags[p_wire->U.UObject.Group].Truce & (1u << (p_person->U.UPerson.EffectiveGroup & 0x1F))) != 0)
+        return 0;
+
+    prev_health = p_wire->Health;
+    p_wire->Health--;
+    deleted = 0;
+    if (prev_health < 0)
+    {
+        remove_razor_wire(p_wire);
+        deleted = 1;
+    }
+
+    dy = (short)p_wire->VY - (p_wire->Y >> 8);
+    wire_dx = abs((short)p_wire->VX - (p_wire->X >> 8));
+    wire_dz = abs((short)p_wire->VZ - (p_wire->Z >> 8));
+    wire_dist = (wire_dx > wire_dz) ? (wire_dx + (wire_dz >> 1)) : (wire_dz + (wire_dx >> 1));
+    if (wire_dist == 0)
+        wire_dist = 1;
+
+    p_dx = abs(p_person->X - p_wire->X) >> 8;
+    p_dz = abs(p_person->Z - p_wire->Z) >> 8;
+    p_dist = (p_dx > p_dz) ? (p_dx + (p_dz >> 1)) : (p_dz + (p_dx >> 1));
+
+    wire_y = (p_wire->Y >> 8) + (dy * p_dist) / wire_dist;
+    person_y = p_person->Y >> 8;
+    if ((wire_y - person_y < 0) || (wire_y - person_y > 0x1A00))
+        return 0;
+
+    if (p_wire->SubType != 0)
+    {
+        struct Thing *p_owner;
+
+        bang_new4(p_person->X, p_person->Y, p_person->Z, 15);
+        p_owner = (p_wire->Owner != 0) ? &things[p_wire->Owner] : NULL;
+        do_shockwave(p_person->X >> 8, person_y, p_person->Z >> 8, 1024, 1000, p_owner);
+        if (((gameturn & 7) != 0) && !deleted)
+            remove_razor_wire(p_wire);
+        create_sound_effect(p_person->X >> 8, person_y, p_person->Z >> 8, 37, 127, 0);
+        return ((p_person->Flag & TngF_Destroyed) != 0) ? 1 : 0;
+    }
+
+    if (p_person->SubType == SubTT_PERS_MECH_SPIDER)
+    {
+        remove_razor_wire(p_wire);
+        return 0;
+    }
+
+    p_spark = init_spark(p_person->X >> 8, person_y + 20, p_person->Z >> 8);
+    if (p_spark != NULL)
+    {
+        p_spark->Timer1 = 13;
+        p_spark->U.UEffect.VX >>= 1;
+        p_spark->U.UEffect.VY >>= 1;
+        p_spark->U.UEffect.VZ >>= 1;
+    }
+
+    if (((gameturn & 7) == 0) && ((LbRandomAnyShort() & 1) == 0))
+    {
+        ushort smpl_no;
+
+        if (((1 << p_person->SubType) & female_peep) != 0)
+            smpl_no = sfx_woman_shot[(gameturn + p_person->ThingOffset) & 1];
+        else
+            smpl_no = sfx_man_shot[(gameturn + p_person->ThingOffset) & 7];
+        play_dist_sample(p_person, smpl_no, 127, 64, 100, 0, 2);
+    }
+
+    dmg = weapon_defs[WEP_RAZORWIRE].HitDamage;
+    if ((p_person->U.UPerson.UMod.Mods >> 12) == 1)
+        dmg >>= 1;
+    p_person->Health -= dmg;
+    if (p_person->Health > 0)
+        return 0;
+
+    set_person_dead(p_person, 11);
+    if (!in_network_game)
+    {
+        if (p_wire->U.UObject.Group == ingame.MyGroup)
+            killed_person_add_to_stats(p_person, open_brief);
+    }
+    else if ((p_person->Flag & TngF_PlayerAgent) != 0)
+    {
+        PlayerIdx plyr;
+
+        for (plyr = 0; plyr < PLAYERS_LIMIT; plyr++)
+        {
+            struct Thing *p_agent;
+
+            if ((ingame.InNetGame_UNSURE & (1 << plyr)) == 0)
+                continue;
+            p_agent = players[plyr].MyAgent[0];
+            if (p_agent->U.UPerson.Group == p_wire->U.UObject.Group)
+            {
+                PlayerIdx attack_plyr = p_agent->U.UPerson.ComCur >> 2;
+                PlayerIdx victim_plyr = p_person->U.UPerson.ComCur >> 2;
+                mission_status[attack_plyr].MP.AgentsKilled[victim_plyr]++;
+            }
+        }
+    }
+    return 1;
 }
 
 ubyte create_intelligent_door(short col)

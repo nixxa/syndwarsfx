@@ -4192,10 +4192,37 @@ int gun_out_anim(struct Thing *p_person, ubyte shoot_flag)
 
 ushort player_weapon_time(struct Thing *p_person)
 {
+#if 0
     ushort ret;
     asm volatile ("call ASM_player_weapon_time\n"
         : "=r" (ret) : "a" (p_person));
     return ret;
+#endif
+    PlayerInfo *p_plyr;
+    ushort plagent;
+    int i;
+
+    if ((p_person->Flag2 & TgF2_Unkn0800) != 0)
+        return 0;
+
+    p_plyr = &players[p_person->U.UPerson.ComCur >> 2];
+    plagent = (ushort)(p_person->U.UPerson.ComCur & 3);
+    for (i = 0; i < 31; i++)
+    {
+        if (p_plyr->WepDelays[plagent][i] != 0)
+            p_plyr->WepDelays[plagent][i]--;
+    }
+
+    if ((p_person->Flag & TngF_InVehicle) != 0)
+    {
+        struct Thing *p_veh;
+
+        p_veh = &things[p_person->U.UPerson.Vehicle];
+        if (p_veh->SubType == SubTT_VEH_TANK || p_veh->SubType == SubTT_VEH_MECH)
+            return (p_person->U.UPerson.WeaponTurn > 0) ? (ushort)(p_person->U.UPerson.WeaponTurn - 1) : 0;
+    }
+
+    return (ushort)p_plyr->WepDelays[plagent][p_person->U.UPerson.CurrentWeapon];
 }
 
 ThingIdx person_is_non_selected_agent(struct Thing *p_person)
@@ -5399,7 +5426,7 @@ void process_weapon(struct Thing *p_person)
     }
 }
 
-static int do_fvect_colide(int x1, int z1, int x2, int z2, const struct MyMapElement *p_mapel)
+int do_fvect_colide(int x1, int z1, int x2, int z2, const struct MyMapElement *p_mapel)
 {
     ushort col;
     int hit;

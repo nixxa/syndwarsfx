@@ -1326,10 +1326,37 @@ int create_train_carriage(short cor_dx, short cor_dy, short cor_dz, short otype)
 
 struct Thing *find_unused_train_track(void)
 {
+#if 0
     struct Thing *ret;
     asm volatile ("call ASM_find_unused_train_track\n"
         : "=r" (ret) : );
     return ret;
+#endif
+    ThingIdx tng;
+    short rem;
+    ushort found;
+
+    found = 0;
+    rem = things_used;
+    tng = things_used_head;
+    while (tng > 0 && rem-- > 0)
+    {
+        struct Thing *p_thing = &things[tng];
+
+        if ((p_thing->Type == TT_BUILDING) &&
+            (p_thing->SubType == SubTT_BLD_TRAINTRK) &&
+            (p_thing->U.UObject.PrevThing == 0) &&
+            ((p_thing->Flag & TngF_Unkn08000000) == 0) &&
+            (p_thing->U.UObject.ComCur != 0) &&
+            (p_thing->U.UObject.ComHead != 0))
+        {
+            found++;
+            if ((int)found > (int)ingame.fld_unkC59)
+                return p_thing;
+        }
+        tng = p_thing->LinkChild;
+    }
+    return NULL;
 }
 void create_train_for_each_track(void)
 {

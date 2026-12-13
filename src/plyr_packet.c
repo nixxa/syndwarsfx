@@ -45,6 +45,7 @@
 #include "research.h"
 #include "sound.h"
 #include "thing.h"
+#include "weapon.h"
 #include "swlog.h"
 /******************************************************************************/
 struct ShortPacket shpackets[8];
@@ -162,10 +163,40 @@ void thing_goto_point_on_face(struct Thing *p_thing, short x, short z, short fac
 
 ubyte select_new_weapon(ushort index, short dir)
 {
+#if 0
     ubyte ret;
     asm volatile ("call ASM_select_new_weapon\n"
         : "=r" (ret) : "a" (index), "d" (dir));
     return ret;
+#endif
+    struct Thing *p_person;
+    short wtype;
+    u32 mask;
+    short tries;
+
+    p_person = &things[index];
+    if ((p_person->Flag2 & TgF2_Unkn0001) != 0)
+        finalise_razor_wire(p_person);
+
+    wtype = (short)p_person->U.UPerson.CurrentWeapon + dir;
+    if (wtype < 0)
+        wtype = 32;
+    if (wtype < 1 || wtype > 32)
+        return 0;
+
+    mask = p_person->U.UPerson.WeaponsCarried & ~0x00400000u;
+    tries = 0;
+    while ((((1u << (wtype - 1)) & mask) == 0) && (tries < 32))
+    {
+        wtype += dir;
+        if (wtype < 1 || wtype > 32)
+            return 0;
+        tries++;
+    }
+    if (tries >= 32)
+        return p_person->U.UPerson.CurrentWeapon;
+
+    return (ubyte)wtype;
 }
 
 void unkn_player_group_add(sbyte a1, ubyte a2)
