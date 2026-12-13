@@ -25,16 +25,16 @@
 #include "bfscreen.h"
 #include "privbflog.h"
 
-TbResult LbSpriteDrawPrepare(TbSpriteDrawData *spd, long x, long y, const TbSprite *spr)
+TbResult LbSpriteDrawPrepareEx(TbSpriteDrawData *spd, long x, long y, const TbSprite *spr, short sprWd)
 {
     if (spr == NULL)
     {
         LOGWARN("at (%ld,%ld): NULL sprite", x, y);
         return Lb_FAIL;
     }
-    if ((spr->SWidth < 1) || (spr->SHeight < 1))
+    if ((sprWd < 1) || (spr->SHeight < 1))
     {
-        LOGDBG("at (%ld,%ld): zero size sprite (%d,%d)", x, y, spr->SWidth, spr->SHeight);
+        LOGDBG("at (%ld,%ld): zero size sprite (%d,%d)", x, y, (int)sprWd, spr->SHeight);
         return Lb_OK;
     }
     if ((lbDisplay.GraphicsWindowWidth == 0) || (lbDisplay.GraphicsWindowHeight == 0))
@@ -45,7 +45,6 @@ TbResult LbSpriteDrawPrepare(TbSpriteDrawData *spd, long x, long y, const TbSpri
     x += lbDisplay.GraphicsWindowX;
     y += lbDisplay.GraphicsWindowY;
     short left,right,top,btm;
-    short sprWd = spr->SWidth;
     short sprHt = spr->SHeight;
     //Coordinates range checking - x coords
     int delta;
@@ -131,7 +130,7 @@ TbResult LbSpriteDrawPrepare(TbSpriteDrawData *spd, long x, long y, const TbSpri
     {
         spd->r += spd->Wd - 1;
         spd->mirror = true;
-        short tmpwidth = spr->SWidth;
+        short tmpwidth = sprWd;
         short tmpright = right;
         right = tmpwidth - left;
         spd->startShift = tmpwidth - tmpright;
@@ -141,6 +140,16 @@ TbResult LbSpriteDrawPrepare(TbSpriteDrawData *spd, long x, long y, const TbSpri
         spd->startShift = left;
     }
     return Lb_SUCCESS;
+}
+
+TbResult LbSpriteDrawPrepare(TbSpriteDrawData *spd, long x, long y, const TbSprite *spr)
+{
+    if (spr == NULL)
+    {
+        LOGWARN("at (%ld,%ld): NULL sprite", x, y);
+        return Lb_FAIL;
+    }
+    return LbSpriteDrawPrepareEx(spd, x, y, spr, spr->SWidth);
 }
 
 short LbSpriteDrawLineSkipLeft(const char **sp, short *x1, short left)
@@ -605,11 +614,16 @@ static inline TbResult LbSpriteDrawFastCpy(const char *sp,short sprWd,short sprH
 
 TbResult LbSpriteDraw(long x, long y, const TbSprite *spr)
 {
+    return LbSpriteDrawWithWidth(x, y, spr, (spr != NULL) ? spr->SWidth : 0);
+}
+
+TbResult LbSpriteDrawWithWidth(long x, long y, const TbSprite *spr, short spr_width)
+{
     TbSpriteDrawData spd;
     TbResult ret;
 
     LOGNO("at (%ld,%ld)", x, y);
-    ret = LbSpriteDrawPrepare(&spd, x, y, spr);
+    ret = LbSpriteDrawPrepareEx(&spd, x, y, spr, spr_width);
     if (ret != Lb_SUCCESS)
         return ret;
     if ((lbDisplay.DrawFlags & (Lb_SPRITE_TRANSPAR4|Lb_SPRITE_TRANSPAR8)) != 0)

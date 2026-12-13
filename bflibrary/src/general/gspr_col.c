@@ -391,11 +391,17 @@ static inline TbResult LbSpriteDrawFCOneColour(const char *sp,short sprWd,short 
 
 TbResult LbSpriteDrawOneColour(long x, long y, const TbSprite *spr, const TbPixel colour)
 {
+    return LbSpriteDrawOneColourWithWidth(x, y, spr, (spr != NULL) ? spr->SWidth : 0, colour);
+}
+
+TbResult LbSpriteDrawOneColourWithWidth(long x, long y, const TbSprite *spr,
+  short spr_width, const TbPixel colour)
+{
     TbSpriteDrawData spd;
     TbResult ret;
 
     LOGNO("at (%ld,%ld)",x,y);
-    ret = LbSpriteDrawPrepare(&spd, x, y, spr);
+    ret = LbSpriteDrawPrepareEx(&spd, x, y, spr, spr_width);
     if (ret != Lb_SUCCESS)
         return ret;
     if ((lbDisplay.DrawFlags & (Lb_SPRITE_TRANSPAR4|Lb_SPRITE_TRANSPAR8)) != 0) {

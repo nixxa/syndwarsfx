@@ -196,14 +196,14 @@ TbBool get_purple_apps_icon_rect(struct ScreenRect *p_rect, short iconid)
                 return false;
             }
             spr = &fe_icons_sprites[app_icons_spr_id[cicnid]];
-            p_rect->Width = spr->SWidth * menu_ui_scale();
-            p_rect->Height = spr->SHeight * menu_ui_scale();
+            p_rect->Width = menu_fe_icons_dim(spr->SWidth);
+            p_rect->Height = menu_fe_icons_dim(spr->SHeight);
             return true;
         }
         if (is_purple_apps_utility_space_reserved(cicnid))
         {
             spr = &fe_icons_sprites[app_icons_spr_id[cicnid]];
-            cx += (spr->SWidth + 3) * menu_ui_scale();
+            cx += menu_fe_icons_dim(spr->SWidth) + menu_ui_mul(3);
         }
     }
 
@@ -218,8 +218,8 @@ TbBool get_purple_apps_icon_rect(struct ScreenRect *p_rect, short iconid)
                 return false;
             }
             spr = &fe_icons_sprites[79];
-            p_rect->Width = spr->SWidth * menu_ui_scale();
-            p_rect->Height = spr->SHeight * menu_ui_scale();
+            p_rect->Width = menu_fe_icons_dim(spr->SWidth);
+            p_rect->Height = menu_fe_icons_dim(spr->SHeight);
             return true;
         }
     }
@@ -453,8 +453,8 @@ void draw_purple_app_email_icon(short cx, short cy, short bri)
     iconid = bri - app_icons_first_brief;
     lbDisplay.DrawFlags = Lb_SPRITE_TRANSPAR4;
     spr = &fe_icons_sprites[102];
-    if (mouse_move_over_rect(cx, cx + spr->SWidth * menu_ui_scale() + 1, cy,
-        cy + 1 + spr->SHeight * menu_ui_scale()))
+    if (mouse_move_over_rect(cx, cx + menu_fe_icons_dim(spr->SWidth) + 1, cy,
+        cy + 1 + menu_fe_icons_dim(spr->SHeight)))
     {
         if ((byte_1C497F & (1 << iconid)) == 0)
         {
@@ -481,8 +481,8 @@ void draw_purple_app_email_icon(short cx, short cy, short bri)
     lbDisplay.DrawColour = 87;
     if (mission_remain_until_success(brief_store[bri].Mission))
         lbDisplay.DrawFlags |= Lb_TEXT_ONE_COLOR;
-    my_set_text_window(cx, cy, spr->SWidth * menu_ui_scale() + menu_ui_mul(2),
-      spr->SHeight * menu_ui_scale());
+    my_set_text_window(cx, cy, menu_fe_icons_dim(spr->SWidth) + menu_ui_mul(2),
+      menu_fe_icons_dim(spr->SHeight));
     draw_text_purple_list2(menu_ui_mul(8), menu_ui_mul(3), misc_text[4], 0);
 
     lbFontPtr = med2_font;
@@ -512,8 +512,8 @@ TbBool get_purple_app_email_icon_inputs(short cx, short cy, short bri)
     struct TbSprite *spr;
 
     spr = &fe_icons_sprites[102];
-    if (mouse_move_over_rect(cx, cx + spr->SWidth * menu_ui_scale() + 1, cy,
-        cy + 1 + spr->SHeight * menu_ui_scale()))
+    if (mouse_move_over_rect(cx, cx + menu_fe_icons_dim(spr->SWidth) + 1, cy,
+        cy + 1 + menu_fe_icons_dim(spr->SHeight)))
     {
         if (lbDisplay.MLeftButton || (joy.Buttons[0] && !net_unkn_pos_02))
         {
@@ -559,7 +559,7 @@ void show_purple_apps_selection_bar(void)
         struct TbSprite *spr;
         spr = &fe_icons_sprites[102];
         cx = global_apps_bar_box.X + global_apps_bar_box.Width
-          - spr->SWidth * menu_ui_scale();
+          - menu_fe_icons_dim(spr->SWidth);
         cy = global_apps_bar_box.Y;
     }
 
@@ -577,7 +577,7 @@ void show_purple_apps_selection_bar(void)
         {
             struct TbSprite *spr;
             spr = &fe_icons_sprites[102];
-            cx -= (spr->SWidth + 3) * menu_ui_scale();
+            cx -= menu_fe_icons_dim(spr->SWidth) + menu_ui_mul(3);
         }
     }
 }
@@ -603,7 +603,7 @@ TbBool input_purple_apps_selection_bar(void)
         struct TbSprite *spr;
         spr = &fe_icons_sprites[102];
         cx = global_apps_bar_box.X + global_apps_bar_box.Width
-          - spr->SWidth * menu_ui_scale();
+          - menu_fe_icons_dim(spr->SWidth);
         cy = global_apps_bar_box.Y;
     }
 
@@ -621,7 +621,7 @@ TbBool input_purple_apps_selection_bar(void)
         {
             struct TbSprite *spr;
             spr = &fe_icons_sprites[102];
-            cx -= (spr->SWidth + 3) * menu_ui_scale();
+            cx -= menu_fe_icons_dim(spr->SWidth) + menu_ui_mul(3);
         }
     }
 

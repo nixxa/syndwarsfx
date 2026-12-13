@@ -1265,7 +1265,7 @@ TbResult LbSpriteDrawOneColourUsingScalingDownDataSolidLR(uchar *outbuf, int sca
  * @return Gives 0 on success.
  * @see LbSpriteSetScalingData()
  */
-TbResult LbSpriteDrawOneColourUsingScalingData(long posx, long posy, const TbSprite *sprite, TbPixel colour)
+static TbResult LbSpriteDrawOneColourUsingScalingDataEx(long posx, long posy, const TbSprite *sprite, long src_width, TbPixel colour)
 {
     long *xstep;
     long *ystep;
@@ -1278,7 +1278,7 @@ TbResult LbSpriteDrawOneColourUsingScalingData(long posx, long posy, const TbSpr
         sposy = posy;
         scanline = lbDisplay.GraphicsScreenWidth;
         if ((lbDisplay.DrawFlags & Lb_SPRITE_FLIP_HORIZ) != 0) {
-            sposx = sprite->SWidth + posx - 1;
+            sposx = src_width + posx - 1;
         }
         if ((lbDisplay.DrawFlags & Lb_SPRITE_FLIP_VERTIC) != 0) {
             sposy = sprite->SHeight + posy - 1;
@@ -1376,16 +1376,28 @@ TbResult LbSpriteDrawOneColourUsingScalingData(long posx, long posy, const TbSpr
     }
 }
 
+TbResult LbSpriteDrawOneColourUsingScalingData(long posx, long posy, const TbSprite *sprite, TbPixel colour)
+{
+    return LbSpriteDrawOneColourUsingScalingDataEx(posx, posy, sprite, sprite->SWidth, colour);
+}
+
 TbResult LbSpriteDrawScaledOneColour(long xpos, long ypos, const TbSprite *sprite,
   long dest_width, long dest_height, const TbPixel colour)
+{
+    return LbSpriteDrawScaledOneColourWithWidth(xpos, ypos, sprite,
+      sprite->SWidth, dest_width, dest_height, colour);
+}
+
+TbResult LbSpriteDrawScaledOneColourWithWidth(long xpos, long ypos, const TbSprite *sprite,
+  long src_width, long dest_width, long dest_height, const TbPixel colour)
 {
     LOGNO("at (%ld,%ld) size (%ld,%ld)", xpos, ypos, dest_width, dest_height);
     if ((dest_width <= 0) || (dest_height <= 0))
       return 1;
     if ((lbDisplay.DrawFlags & Lb_TEXT_UNDERLNSHADOW) != 0)
         lbSpriteReMapPtr = lbDisplay.FadeTable + ((lbDisplay.FadeStep & 0x3F) << 8);
-    LbSpriteSetScalingData(xpos, ypos, sprite->SWidth, sprite->SHeight, dest_width, dest_height);
-    return LbSpriteDrawOneColourUsingScalingData(0, 0, sprite, colour);
+    LbSpriteSetScalingData(xpos, ypos, src_width, sprite->SHeight, dest_width, dest_height);
+    return LbSpriteDrawOneColourUsingScalingDataEx(0, 0, sprite, src_width, colour);
 }
 
 /******************************************************************************/

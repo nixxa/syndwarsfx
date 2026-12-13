@@ -70,6 +70,9 @@ extern ubyte *big_font_data;
 extern struct TbSprite *fe_icons_sprites;
 extern struct TbSprite *fe_icons_sprites_end;
 extern ubyte *fe_icons_sprites_data;
+extern short fe_icons_detail;
+extern short fe_icons_sprites_scale;
+extern struct TbSprite *fe_bg_tile_sprite;
 
 extern struct TbSprite *wepicons_sprites;
 extern struct TbSprite *wepicons_sprites_end;
@@ -115,6 +118,11 @@ TbResult load_sprites_fe_icons(ubyte **pp_buf,
   const char *dir, short styleno, short max_detail);
 void setup_sprites_fe_icons(void);
 void reset_sprites_fe_icons(void);
+TbBool is_fe_icons_sprite(const struct TbSprite *p_spr);
+/** Returns true sprite width, recovering >255 px RLE widths truncated in 8-bit .tab SWidth. */
+ushort fe_icons_sprite_width(const struct TbSprite *p_spr);
+TbResult load_sprite_fe_bg_tile(ubyte **pp_buf,
+  const char *dir, short styleno, short detail, ushort spr_idx);
 
 TbResult load_sprites_wepicons(ubyte **pp_buf,
   const char *dir, short styleno, short max_detail);

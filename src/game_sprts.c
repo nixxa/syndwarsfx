@@ -19,6 +19,8 @@
 #include "game_sprts.h"
 
 #include <assert.h>
+#include <stdint.h>
+#include <stdio.h>
 #include "bffile.h"
 #include "bfmemory.h"
 #include "bfmemut.h"
@@ -141,9 +143,16 @@ const struct TbSprite *find_loaded_font_for_sprite(const struct TbSprite *p_spr)
     return NULL;
 }
 
+#define FE_ICONS_MAX_SPRITES 170
+
 struct TbSprite *fe_icons_sprites;
 struct TbSprite *fe_icons_sprites_end;
 ubyte *fe_icons_sprites_data;
+short fe_icons_detail = 1;
+short fe_icons_sprites_scale = 2;
+static ushort fe_icons_sprites_rwidth[FE_ICONS_MAX_SPRITES];
+static struct TbSprite fe_bg_tile_spr_storage;
+struct TbSprite *fe_bg_tile_sprite = NULL;
 
 struct TbSprite *wepicons_sprites;
 struct TbSprite *wepicons_sprites_end;
@@ -286,6 +295,43 @@ void reset_mouse_pointers(void)
     LbSpriteReset(pointer_sprites, pointer_sprites_end, pointer_data);
 }
 
+static ushort sprite_rle_real_width(const struct TbSprite *spr)
+{
+    const signed char *sp;
+    ushort max_x;
+    ushort real_w;
+    ushort row;
+
+    if (spr == NULL || spr->SHeight == 0 || spr->Data == NULL)
+        return (spr != NULL) ? spr->SWidth : 0;
+
+    sp = (const signed char *)spr->Data;
+    max_x = 0;
+    for (row = 0; row < spr->SHeight; row++)
+    {
+        ushort x = 0;
+        for (;;)
+        {
+            signed char b = *sp++;
+            if (b == 0)
+                break;
+            if (b < 0)
+                x += (ushort)(-b);
+            else {
+                x += (ushort)b;
+                sp += b;
+            }
+        }
+        if (x > max_x)
+            max_x = x;
+    }
+
+    real_w = spr->SWidth;
+    while (real_w < max_x)
+        real_w += 256;
+    return real_w;
+}
+
 TbResult load_sprites_fe_icons(ubyte **pp_buf,
   const char *dir, short styleno, short max_detail)
 {
@@ -293,7 +339,7 @@ TbResult load_sprites_fe_icons(ubyte **pp_buf,
     ushort min_sprites;
     TbResult ret;
 
-    min_sprites = 170;
+    min_sprites = FE_ICONS_MAX_SPRITES;
     p_buf = *pp_buf;
     fe_icons_sprites = (struct TbSprite *)p_buf;
     p_buf += min_sprites * sizeof(struct TbSprite);
@@ -303,7 +349,7 @@ TbResult load_sprites_fe_icons(ubyte **pp_buf,
 
     ret = load_any_sprites_up_to(dir, "icons", min_sprites,
       fe_icons_sprites, fe_icons_sprites_end,
-      fe_icons_sprites_data, &p_buf, NULL, styleno, max_detail);
+      fe_icons_sprites_data, &p_buf, &fe_icons_sprites_scale, styleno, max_detail);
 
     if (ret != Lb_FAIL)
         *pp_buf = p_buf;
@@ -313,12 +359,111 @@ TbResult load_sprites_fe_icons(ubyte **pp_buf,
 
 void setup_sprites_fe_icons(void)
 {
+    size_t count, i;
+
     LbSpriteSetup(fe_icons_sprites, fe_icons_sprites_end, fe_icons_sprites_data);
+    LbMemorySet(fe_icons_sprites_rwidth, 0, sizeof(fe_icons_sprites_rwidth));
+    if (fe_icons_sprites == NULL || fe_icons_sprites_end == NULL)
+        return;
+    count = (size_t)(fe_icons_sprites_end - fe_icons_sprites);
+    if (count > FE_ICONS_MAX_SPRITES)
+        count = FE_ICONS_MAX_SPRITES;
+    for (i = 0; i < count; i++)
+        fe_icons_sprites_rwidth[i] = sprite_rle_real_width(&fe_icons_sprites[i]);
 }
 
 void reset_sprites_fe_icons(void)
 {
     LbSpriteReset(fe_icons_sprites, fe_icons_sprites_end, fe_icons_sprites_data);
+    LbMemorySet(fe_icons_sprites_rwidth, 0, sizeof(fe_icons_sprites_rwidth));
+    fe_bg_tile_sprite = NULL;
+}
+
+TbBool is_fe_icons_sprite(const struct TbSprite *p_spr)
+{
+    return (fe_icons_sprites != NULL &&
+      p_spr >= fe_icons_sprites && p_spr < fe_icons_sprites_end);
+}
+
+ushort fe_icons_sprite_width(const struct TbSprite *p_spr)
+{
+    if (is_fe_icons_sprite(p_spr))
+    {
+        size_t idx = (size_t)(p_spr - fe_icons_sprites);
+        if (idx < FE_ICONS_MAX_SPRITES && fe_icons_sprites_rwidth[idx] != 0)
+            return fe_icons_sprites_rwidth[idx];
+    }
+    return (p_spr != NULL) ? p_spr->SWidth : 0;
+}
+
+TbResult load_sprite_fe_bg_tile(ubyte **pp_buf,
+  const char *dir, short styleno, short detail, ushort spr_idx)
+{
+    char locstr[DISKPATH_SIZE];
+    TbFileHandle tab_fh, dat_fh;
+    struct TbSprite tabs[2];
+    long nread, off_beg, off_end, data_len;
+
+    fe_bg_tile_sprite = NULL;
+    if (fe_icons_sprites_scale >= detail + 1)
+        return Lb_SUCCESS;
+
+    snprintf(locstr, sizeof(locstr), "%s/icons%hd-%hd.tab", dir, styleno, detail);
+    tab_fh = LbFileOpen(locstr, Lb_FILE_MODE_READ_ONLY);
+    if (tab_fh == INVALID_FILE)
+        return Lb_FAIL;
+
+    snprintf(locstr, sizeof(locstr), "%s/icons%hd-%hd.dat", dir, styleno, detail);
+    dat_fh = LbFileOpen(locstr, Lb_FILE_MODE_READ_ONLY);
+    if (dat_fh == INVALID_FILE) {
+        LbFileClose(tab_fh);
+        return Lb_FAIL;
+    }
+
+    if (LbFileSeek(tab_fh, (long)spr_idx * (long)sizeof(struct TbSprite), Lb_FILE_SEEK_BEGINNING) == Lb_FAIL) {
+        LbFileClose(dat_fh);
+        LbFileClose(tab_fh);
+        return Lb_FAIL;
+    }
+
+    nread = LbFileRead(tab_fh, tabs, sizeof(tabs));
+    if (nread < (long)sizeof(struct TbSprite)) {
+        LbFileClose(dat_fh);
+        LbFileClose(tab_fh);
+        return Lb_FAIL;
+    }
+
+    off_beg = (long)(uintptr_t)tabs[0].Data;
+    if (nread >= (long)sizeof(tabs))
+        off_end = (long)(uintptr_t)tabs[1].Data;
+    else
+        off_end = LbFileLengthHandle(dat_fh);
+
+    data_len = off_end - off_beg;
+    if (off_beg < 0 || data_len <= 0 || data_len > 65536 ||
+      tabs[0].SWidth == 0 || tabs[0].SHeight == 0) {
+        LbFileClose(dat_fh);
+        LbFileClose(tab_fh);
+        return Lb_FAIL;
+    }
+
+    if (LbFileSeek(dat_fh, off_beg, Lb_FILE_SEEK_BEGINNING) == Lb_FAIL ||
+      LbFileRead(dat_fh, *pp_buf, (unsigned long)data_len) != data_len) {
+        LbFileClose(dat_fh);
+        LbFileClose(tab_fh);
+        return Lb_FAIL;
+    }
+
+    LbFileClose(dat_fh);
+    LbFileClose(tab_fh);
+
+    fe_bg_tile_spr_storage.Data = *pp_buf;
+    fe_bg_tile_spr_storage.SWidth = tabs[0].SWidth;
+    fe_bg_tile_spr_storage.SHeight = tabs[0].SHeight;
+    fe_bg_tile_sprite = &fe_bg_tile_spr_storage;
+    *pp_buf += (data_len + 3) & ~3;
+
+    return Lb_SUCCESS;
 }
 
 TbResult load_sprites_wepicons(ubyte **pp_buf,

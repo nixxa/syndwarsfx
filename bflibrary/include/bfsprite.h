@@ -103,6 +103,9 @@ extern ubyte * lbSpriteReMapPtr;
 TbResult LbSpriteDrawOneColour(long x, long y, const TbSprite *spr, const TbPixel colour);
 TbResult LbSpriteDraw(long x, long y, const TbSprite *spr);
 TbResult LbSpriteDrawRemap(long x, long y, const TbSprite *spr, const ubyte *cmap);
+TbResult LbSpriteDrawWithWidth(long x, long y, const TbSprite *spr, short spr_width);
+TbResult LbSpriteDrawOneColourWithWidth(long x, long y, const TbSprite *spr,
+  short spr_width, const TbPixel colour);
 
 /**
  * Draws a scaled sprite on current graphics window at given position.
@@ -164,6 +167,9 @@ void SetAlphaScalingData(long x, long y, long swidth, long sheight,
 TbResult LbSpriteDrawScaled(long xpos, long ypos, const TbSprite *sprite,
     long dest_width, long dest_height);
 
+TbResult LbSpriteDrawScaledWithWidth(long xpos, long ypos, const TbSprite *sprite,
+    long src_width, long dest_width, long dest_height);
+
 #define LbSpriteDrawResized(xpos, ypos, un_per_px, sprite) \
   LbSpriteDrawScaled(xpos, ypos, sprite, \
     ((sprite)->SWidth * (un_per_px) + 8) / 16, \
@@ -183,6 +189,9 @@ TbResult LbSpriteDrawScaled(long xpos, long ypos, const TbSprite *sprite,
  */
 TbResult LbSpriteDrawScaledOneColour(long xpos, long ypos, const TbSprite *sprite,
   long dest_width, long dest_height, const TbPixel colour);
+
+TbResult LbSpriteDrawScaledOneColourWithWidth(long xpos, long ypos, const TbSprite *sprite,
+  long src_width, long dest_width, long dest_height, const TbPixel colour);
 
 #define LbSpriteDrawResizedOneColour(xpos, ypos, un_per_px, sprite, colour) \
   LbSpriteDrawScaledOneColour(xpos, ypos, sprite, \

@@ -30,6 +30,7 @@ description: >-
 
    - Do **not** overwrite `~/games/syndwarsfx/lib/libSDL2-2.0.so.0` or `~/games/syndwarsfx/lib/libxkbcommon.so.0`.
    - Only copy a new `.so` from the container's `/home/nixxa/games/syndwarsfx/lib/` if `readelf -d ~/games/syndwarsfx/syndwarsfx.bin` shows a newly added `NEEDED` dependency that is missing from `~/games/syndwarsfx/lib/`.
+   - The `syndwarsfx` container only builds text files under `language/` (`guitext.dat`, `alltext-*.wad/.idx`); sprite packs (`icons*.{dat,tab}`, etc.) are built separately from `syndwarsfx-gfx`. Do not overwrite `syndwarsfx-gfx` sprite packs in `~/games/syndwarsfx/language/` when deploying a binary build.
 
 3. **Verify the deployment**:
 

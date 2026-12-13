@@ -57,6 +57,7 @@ struct TbSpriteDrawData {
  * @param spr Sprite to be drawn.
  * @return Gives Lb_SUCCESS if the data was prepared.
  */
+TbResult LbSpriteDrawPrepareEx(TbSpriteDrawData *spd, long x, long y, const TbSprite *spr, short sprWd);
 TbResult LbSpriteDrawPrepare(TbSpriteDrawData *spd, long x, long y, const TbSprite *spr);
 
 /** @internal

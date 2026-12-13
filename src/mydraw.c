@@ -191,6 +191,23 @@ int menu_font_draw_units(const struct TbSprite *p_font)
     return (16 * ui_scale) / native_scale;
 }
 
+int menu_fe_icons_draw_units(void)
+{
+    int ui_scale;
+    short scale;
+
+    ui_scale = menu_ui_scale();
+    scale = fe_icons_sprites_scale;
+    if (scale < 2)
+        scale = 2;
+    return (32 * ui_scale + scale / 2) / scale;
+}
+
+int menu_fe_icons_dim(int px)
+{
+    return (px * menu_fe_icons_draw_units()) / 16;
+}
+
 int menu_font_yshift(const struct TbSprite *p_font, uchar c)
 {
     short ys = 0;

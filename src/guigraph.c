@@ -59,7 +59,7 @@ void draw_chartxy_axis_y_values(int x, int y, int height, int ax_min, int ax_max
         spr = &fe_icons_sprites[spr_id];
         sprintf(locstr, "%d", ax_val);
         text = loctext_to_gtext(locstr);
-        twidth = my_string_width(text) + spr->SWidth * menu_ui_scale();
+        twidth = my_string_width(text) + menu_fe_icons_dim(spr->SWidth);
         draw_text_purple_list2(x - twidth - menu_ui_scale(), cy, text, 0);
         cy += height / tot_values;
         ax_val -= (ax_max - ax_min) / tot_values;
@@ -84,7 +84,7 @@ void draw_chartxy_axis_x_values(int x, int y, int width, int ax_min, int ax_max,
         tick_h = fe_icons_sprites[146].SHeight;
         if (fe_icons_sprites[147].SHeight > tick_h)
             tick_h = fe_icons_sprites[147].SHeight;
-        label_y = y + menu_ui_mul(4) + tick_h * menu_ui_scale();
+        label_y = y + menu_ui_mul(4) + menu_fe_icons_dim(tick_h);
     }
     for (i = 0; i < tot_values; i++)
     {
@@ -115,7 +115,7 @@ void draw_chartxy_axis_y_grid(int x, int y, int width, int height, int tot_value
     {
         lbDisplay.DrawFlags = 0;
         spr = &fe_icons_sprites[145];
-        draw_sprite_purple_list(x - spr->SWidth * menu_ui_scale() + menu_ui_scale(), y + height, spr);
+        draw_sprite_purple_list(x - menu_fe_icons_dim(spr->SWidth) + menu_ui_scale(), y + height, spr);
     }
 
     cy = y;
@@ -131,7 +131,7 @@ void draw_chartxy_axis_y_grid(int x, int y, int width, int height, int tot_value
         else
             spr_id = 145;
         spr = &fe_icons_sprites[spr_id];
-        draw_sprite_purple_list(x - spr->SWidth * menu_ui_scale() - menu_ui_scale(), cy, spr);
+        draw_sprite_purple_list(x - menu_fe_icons_dim(spr->SWidth) - menu_ui_scale(), cy, spr);
         cy += height / tot_values;
     }
 }
@@ -155,7 +155,7 @@ void draw_chartxy_axis_x_grid(int x, int y, int width, int height, int tot_value
     {
         lbDisplay.DrawFlags = 0;
         spr = &fe_icons_sprites[147];
-        draw_sprite_purple_list(x - spr->SWidth * menu_ui_scale() + menu_ui_scale(), y + height, spr);
+        draw_sprite_purple_list(x - menu_fe_icons_dim(spr->SWidth) + menu_ui_scale(), y + height, spr);
     }
 
     cx = x;
@@ -172,7 +172,7 @@ void draw_chartxy_axis_x_grid(int x, int y, int width, int height, int tot_value
         else
             spr_id = 147;
         spr = &fe_icons_sprites[spr_id];
-        draw_sprite_purple_list(cx - spr->SWidth * menu_ui_scale() + menu_ui_scale(), y + height + menu_ui_mul(2), spr);
+        draw_sprite_purple_list(cx - menu_fe_icons_dim(spr->SWidth) + menu_ui_scale(), y + height + menu_ui_mul(2), spr);
     }
 }
 

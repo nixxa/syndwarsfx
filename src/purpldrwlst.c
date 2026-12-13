@@ -322,10 +322,33 @@ static void draw_holo_sprite(struct DISprite *p_pdsprite)
     {
         const struct TbSprite *p_font;
         int units;
+        short spr_w;
 
+        spr_w = p_spr->SWidth;
         p_font = find_loaded_font_for_sprite(p_spr);
-        units = (p_font != NULL) ? menu_font_draw_units(p_font) : (16 * menu_ui_scale());
-        if ((lbDisplay.DrawFlags & Lb_TEXT_ONE_COLOR) != 0) {
+        if (p_font != NULL)
+            units = menu_font_draw_units(p_font);
+        else if (is_fe_icons_sprite(p_spr)) {
+            units = menu_fe_icons_draw_units();
+            spr_w = (short)fe_icons_sprite_width(p_spr);
+        } else
+            units = 16 * menu_ui_scale();
+        if (spr_w > p_spr->SWidth) {
+            if ((lbDisplay.DrawFlags & Lb_TEXT_ONE_COLOR) != 0) {
+                if (units == 16)
+                    LbSpriteDrawOneColourWithWidth(x, y, p_spr, spr_w, lbDisplay.DrawColour);
+                else
+                    LbSpriteDrawScaledOneColourWithWidth(x, y, p_spr, spr_w,
+                      (spr_w * units + 8) / 16, (p_spr->SHeight * units + 8) / 16,
+                      lbDisplay.DrawColour);
+            } else {
+                if (units == 16)
+                    LbSpriteDrawWithWidth(x, y, p_spr, spr_w);
+                else
+                    LbSpriteDrawScaledWithWidth(x, y, p_spr, spr_w,
+                      (spr_w * units + 8) / 16, (p_spr->SHeight * units + 8) / 16);
+            }
+        } else if ((lbDisplay.DrawFlags & Lb_TEXT_ONE_COLOR) != 0) {
             if (units == 16)
                 LbSpriteDrawOneColour(x, y, p_spr, lbDisplay.DrawColour);
             else
@@ -342,7 +365,7 @@ static void draw_holo_sprite(struct DISprite *p_pdsprite)
             short w, h;
             short shift_w, shift_h;
 
-            w = (p_spr->SWidth * units) / 16;
+            w = (spr_w * units) / 16;
             h = (p_spr->SHeight * units) / 16;
             shift_w = (w >> 1);
             shift_h = (h >> 1);

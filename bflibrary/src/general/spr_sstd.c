@@ -1249,7 +1249,7 @@ TbResult LbSpriteDrawUsingScalingDownDataSolidLR(ubyte *outbuf, int scanline,
     return 0;
 }
 
-TbResult LbSpriteDrawUsingScalingData(long posx, long posy, const TbSprite *sprite)
+static TbResult LbSpriteDrawUsingScalingDataEx(long posx, long posy, const TbSprite *sprite, long src_width)
 {
     long *xstep;
     long *ystep;
@@ -1262,7 +1262,7 @@ TbResult LbSpriteDrawUsingScalingData(long posx, long posy, const TbSprite *spri
         sposy = posy;
         scanline = lbDisplay.GraphicsScreenWidth;
         if ((lbDisplay.DrawFlags & Lb_SPRITE_FLIP_HORIZ) != 0) {
-            sposx = posx + sprite->SWidth - 1;
+            sposx = posx + src_width - 1;
         }
         if ((lbDisplay.DrawFlags & Lb_SPRITE_FLIP_VERTIC) != 0) {
             sposy = posy + sprite->SHeight - 1;
@@ -1404,16 +1404,28 @@ TbResult LbSpriteDrawUsingScalingData(long posx, long posy, const TbSprite *spri
     }
 }
 
+TbResult LbSpriteDrawUsingScalingData(long posx, long posy, const TbSprite *sprite)
+{
+    return LbSpriteDrawUsingScalingDataEx(posx, posy, sprite, sprite->SWidth);
+}
+
 TbResult LbSpriteDrawScaled(long xpos, long ypos, const TbSprite *sprite,
     long dest_width, long dest_height)
+{
+    return LbSpriteDrawScaledWithWidth(xpos, ypos, sprite,
+      sprite->SWidth, dest_width, dest_height);
+}
+
+TbResult LbSpriteDrawScaledWithWidth(long xpos, long ypos, const TbSprite *sprite,
+    long src_width, long dest_width, long dest_height)
 {
     LOGNO("at (%ld,%ld) size (%ld,%ld)",xpos,ypos,dest_width,dest_height);
     if ((dest_width <= 0) || (dest_height <= 0))
       return 1;
     if ((lbDisplay.DrawFlags & Lb_TEXT_UNDERLNSHADOW) != 0)
         lbSpriteReMapPtr = lbDisplay.FadeTable + ((lbDisplay.FadeStep & 0x3F) << 8);
-    LbSpriteSetScalingData(xpos, ypos, sprite->SWidth, sprite->SHeight, dest_width, dest_height);
-    return LbSpriteDrawUsingScalingData(0, 0, sprite);
+    LbSpriteSetScalingData(xpos, ypos, src_width, sprite->SHeight, dest_width, dest_height);
+    return LbSpriteDrawUsingScalingDataEx(0, 0, sprite, src_width);
 }
 
 /******************************************************************************/

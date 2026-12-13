@@ -48,6 +48,8 @@ int menu_ui_scale(void);
 int menu_ui_mul(int design_px);
 int menu_font_draw_units(const struct TbSprite *p_font);
 int menu_font_yshift(const struct TbSprite *p_font, uchar c);
+int menu_fe_icons_draw_units(void);
+int menu_fe_icons_dim(int px);
 
 u32 my_str_len(const char *t);
 int font_word_length(const char *text);

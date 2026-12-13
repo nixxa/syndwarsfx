@@ -1867,7 +1867,7 @@ ubyte show_net_users_box(struct ScreenBox *p_box)
             draw_box_purple_list(p_box->X + menu_ui_mul(4), p_box->Y + scr_y + menu_ui_mul(4),
               menu_ui_mul(109), tx_height + menu_ui_mul(6), 56);
             draw_sprite_purple_list(p_box->X + menu_ui_mul(113), p_box->Y + scr_y + menu_ui_mul(4), p_spr);
-            draw_box_purple_list(p_box->X + p_spr->SWidth * menu_ui_scale() + menu_ui_mul(113),
+            draw_box_purple_list(p_box->X + menu_fe_icons_dim(p_spr->SWidth) + menu_ui_mul(113),
               p_box->Y + scr_y + menu_ui_mul(4), menu_ui_mul(15), tx_height + menu_ui_mul(6), 56);
             scr_y += tx_height + menu_ui_mul(9);
         }
@@ -1914,7 +1914,7 @@ ubyte show_net_users_box(struct ScreenBox *p_box)
                 struct TbSprite *p_spr, *p_dspr;
                 p_spr = &fe_icons_sprites[138];
                 p_dspr = &fe_icons_sprites[109 + net_player_teams[plyr]];
-                draw_sprite_purple_list(p_box->X + menu_ui_mul(112) + p_spr->SWidth * menu_ui_scale() + menu_ui_mul(4),
+                draw_sprite_purple_list(p_box->X + menu_ui_mul(112) + menu_fe_icons_dim(p_spr->SWidth) + menu_ui_mul(4),
                   p_box->Y + menu_ui_mul(4) + scr_y + menu_ui_mul(2), p_dspr);
             }
             scr_y += tx_height + menu_ui_mul(9);

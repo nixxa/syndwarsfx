@@ -21,6 +21,7 @@
 #include "game_data.h"
 #include "game_options.h"
 #include "game_save.h"
+#include "game_sprts.h"
 #include "keyboard.h"
 #include "lvfiles.h"
 #include "lvobjctv.h"
@@ -54,6 +55,7 @@ enum ConfigCmd {
     ConfCmd_ResFMVidLo,
     ConfCmd_MouseCapture,
     ConfCmd_LogLevel,
+    ConfCmd_FEIcons,
 };
 
 int sw_log_level = SWLOG_INFO;
@@ -76,6 +78,7 @@ const struct TbNamedEnum conf_file_cmnds[] = {
   {"ResFMVidLo",ConfCmd_ResFMVidLo},
   {"MouseCapture",ConfCmd_MouseCapture},
   {"LogLevel",	ConfCmd_LogLevel},
+  {"FEIcons",	ConfCmd_FEIcons},
   {NULL,		0},
 };
 
@@ -91,6 +94,13 @@ const struct TbNamedEnum conf_file_log_levels[] = {
 const struct TbNamedEnum conf_file_disk_inst_lev[] = {
   {"Min", 1},
   {"Max", 2},
+  {NULL,  0},
+};
+
+const struct TbNamedEnum conf_file_fe_icons[] = {
+  {"64",  1},
+  {"96",  2},
+  {"128", 3},
   {NULL,  0},
 };
 
@@ -672,6 +682,15 @@ void read_conf_file(void)
                 break;
             }
             sw_log_level = i;
+            break;
+        case ConfCmd_FEIcons:
+            i = LbIniValueGetNamedEnum(&parser, conf_file_fe_icons);
+            if (i <= 0) {
+                CONFWRNLOG("Couldn't recognize \"%s\" command parameter (expected 64, 96, or 128).", COMMAND_TEXT(cmd_num));
+                break;
+            }
+            fe_icons_detail = i;
+            CONFDBGLOG("FEIcons set to '%s' (detail %hd)", LbNamedEnumGetName(conf_file_fe_icons, i), fe_icons_detail);
             break;
         case 0: // comment
             break;

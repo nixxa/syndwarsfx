@@ -230,7 +230,8 @@ void reload_background(void)
           lbDisplay.GraphicsScreenWidth, lbDisplay.GraphicsScreenHeight);
 
         cover_screen_rect_with_sprite(0, 0, lbDisplay.GraphicsScreenWidth,
-          lbDisplay.GraphicsScreenHeight, &fe_icons_sprites[168]);
+          lbDisplay.GraphicsScreenHeight,
+          (fe_bg_tile_sprite != NULL) ? fe_bg_tile_sprite : &fe_icons_sprites[168]);
 
         screen_load_backup_buffer(&bkp);
     }
@@ -1150,9 +1151,10 @@ TbResult load_all_sprites_purple_mode(void)
 
     pinfo = &game_dirs[DirPlace_LangData];
 
-    ret = load_sprites_fe_icons(&p_buf, pinfo->directory, 0, max_detail + 1);
+    ret = load_sprites_fe_icons(&p_buf, pinfo->directory, 0, fe_icons_detail);
     if (tret == Lb_OK)
         tret = ret;
+    load_sprite_fe_bg_tile(&p_buf, pinfo->directory, 0, 3, 168);
 
     pinfo = &game_dirs[DirPlace_Data];
 
